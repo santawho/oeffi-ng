@@ -89,4 +89,8 @@ public class FilterSearchView extends FrameLayout {
     public Editable getText() {
         return editText.getText();
     }
+
+    public void setText(final CharSequence text) {
+        editText.setText(text);
+    }
 }

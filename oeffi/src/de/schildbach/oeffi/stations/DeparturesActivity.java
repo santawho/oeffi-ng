@@ -242,7 +242,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     private ToggleImageButton showArrivalsButton;
     private ToggleImageButton hideCancelledDeparturesButton;
     private ToggleImageButton sortByScheduledTimeButton;
-    private FilterSearchView newFilterSearchView;
+    private FilterSearchView filterSearchView;
     private View filterActionButton;
     private ViewAnimator viewAnimator;
     private RecyclerView listView;
@@ -360,21 +360,25 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         });
         actionBar.addButton(R.drawable.ic_search_white_24dp, R.string.departures_action_search_title)
                 .setOnClickListener(v -> {
-                    if (newFilterSearchView.getVisibility() == View.VISIBLE) {
-                        final Editable text = newFilterSearchView.getText();
+                    if (filterSearchView.getVisibility() == View.VISIBLE) {
+                        final Editable text = filterSearchView.getText();
                         if (text == null || text.length() == 0) {
-                            ViewUtils.setVisibility(newFilterSearchView, false);
+                            ViewUtils.setVisibility(filterSearchView, false);
                         }
                     } else {
-                        ViewUtils.setVisibility(newFilterSearchView, true);
+                        ViewUtils.setVisibility(filterSearchView, true);
                     }
                 });
-        newFilterSearchView = findViewById(R.id.stations_filter_text);
-        newFilterSearchView.setHint(R.string.departures_filter_hint);
-        ViewUtils.setVisibility(newFilterSearchView, false);
-        newFilterSearchView.setTextChangeListener(this::setListFilter);
-        newFilterSearchView.setOnClearListener(v -> {
-            ViewUtils.setVisibility(newFilterSearchView, false);
+        filterSearchView = findViewById(R.id.stations_filter_text);
+        filterSearchView.setHint(R.string.departures_filter_hint);
+        ViewUtils.setVisibility(filterSearchView, false);
+        filterSearchView.setTextChangeListener(filter -> {
+            if (!filter.isEmpty())
+                filterSearchView.setVisibility(View.VISIBLE);
+            setListFilter(filter);
+        });
+        filterSearchView.setOnClearListener(v -> {
+            ViewUtils.setVisibility(filterSearchView, false);
         });
         filterActionButton = actionBar.addColoredButton(R.drawable.ic_filter_list_white_24dp,
                 R.color.fg_action_bar_toggle_button, R.string.stations_filter_title);
@@ -686,6 +690,26 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             animator.setMoveDuration(duration);
             animator.setRemoveDuration(duration);
         }
+    }
+
+    private void toggleFullWordQueryToListFilter(final String filterItem) {
+        final String prevText = filterSearchView.getText().toString();
+        final String pattern = "." + filterItem + ".";
+        String newText;
+        int foundAt = prevText.indexOf(pattern);
+        if (foundAt >= 0) {
+            int length = pattern.length();
+            if (foundAt > 0 && prevText.charAt(foundAt - 1) == ' ') {
+                foundAt -= 1;
+                length += 1;
+            }
+            newText = prevText.substring(0, foundAt) + prevText.substring(foundAt + length);
+            if (newText.startsWith(" "))
+                newText = newText.substring(1);
+        } else {
+            newText = prevText.length() == 0 ? pattern : prevText + " " + pattern;
+        }
+        filterSearchView.setText(newText);
     }
 
     private void setListFilter(final String filter) {
@@ -1303,6 +1327,9 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                     final Line productLine = NetworkProvider.productLine(networkProvider, product);
                     final LineView productLineView = (LineView) getLayoutInflater().inflate(R.layout.departures_header_line_compact, null);
                     productLineView.setLine(productLine);
+                    productLineView.setOnClickListener(v -> {
+                        toggleFullWordQueryToListFilter("P=" + product.code);
+                    });
                     linesGroupCompact.addView(productLineView);
                 }
             }
@@ -1321,9 +1348,15 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
 
                 final LineView compactLineView = (LineView) getLayoutInflater().inflate(R.layout.departures_header_line_compact, null);
                 compactLineView.setLine(line);
+                compactLineView.setOnClickListener(v -> {
+                    toggleFullWordQueryToListFilter(line.label);
+                });
                 linesGroupCompact.addView(compactLineView);
 
                 final View lineRow = getLayoutInflater().inflate(R.layout.departures_header_line_full, null);
+                lineRow.setOnClickListener(v -> {
+                    toggleFullWordQueryToListFilter(line.label);
+                });
                 linesGroupFull.addView(lineRow, LINES_LAYOUT_PARAMS);
 
                 final LineView lineView = lineRow.findViewById(R.id.departures_header_line_line);
