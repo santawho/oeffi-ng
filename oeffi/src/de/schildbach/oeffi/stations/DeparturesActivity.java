@@ -756,9 +756,11 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         final Line line = departure.line;
         if (line != null) {
             final String label = line.label;
-            if (label != null) {
+            if (label != null)
                 searchableItem.addIndexableString(label.replace(" ", ""));
-            }
+            final Product product = line.product;
+            if (product != null)
+                searchableItem.addIndexableString("p=" + product.code);
         }
         final Destination destination = departure.destination;
         if (destination != null) {

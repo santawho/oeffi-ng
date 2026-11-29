@@ -85,7 +85,7 @@ public final class KeyWordMatcher {
         return new Query(filter, Query.Type.COMPLEX);
     }
 
-    private static final Pattern patternNoWordChars = Pattern.compile("[^\\sa-z0-9]+");
+    private static final Pattern patternNoWordChars = Pattern.compile("[^\\sa-z0-9=]+");
     private static final Pattern patternSpaces = Pattern.compile("\\s+");
 
     private static void addKeyWordsFromText(final String text, final List<String> keyWords) {
