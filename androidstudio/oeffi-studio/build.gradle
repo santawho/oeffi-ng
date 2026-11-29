@@ -1,4 +1,5 @@
 import java.text.SimpleDateFormat
+import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.xml.XmlSlurper
 
@@ -331,24 +332,55 @@ def createRelease(Project projectDefs, String tagName, File apkFile, boolean pre
         println "${apkFile.absolutePath} does not exist"
         throw "${apkFile.absolutePath} does not exist";
     }
-    "git tag ${tagName}".execute()
-    "git push --tags".execute()
+    File tempReleaseNotesFile
+    def releaseNotes = null
+    def tagOptions = ""
+    def releaseNotesFile = new File("${projectDefs.projectDir}/../temp-release-notes.md")
+    if (releaseNotesFile.exists()) {
+        releaseNotes = releaseNotesFile.getText('UTF-8')
+        tempReleaseNotesFile = File.createTempFile("gradle", ".txt")
+        tempReleaseNotesFile.text = "${preRelease ? "pre-release" : "release"} ${tagName}\n${releaseNotes}"
+        tagOptions += " -a -F ${tempReleaseNotesFile.absolutePath}"
+        println "------- RELEASE NOTES:"
+        println releaseNotes
+        println "-------"
+    } else {
+        println "release notes not found at ${releaseNotesFile}"
+    }
+
+    def gitTagCommand = "git tag ${tagOptions} ${tagName}"
+    println "--> ${gitTagCommand}"
+    gitTagCommand.execute().waitFor()
+
+    def gitPushCommand = "git push --tags"
+    println "--> ${gitPushCommand}"
+    gitPushCommand.execute().waitFor()
+
 
     def manifestJson = "{\"tag\": \"${tagName}\", \"prerelease\": ${preRelease}, \"versionCode\": ${versionCode}}"
 
-    def releaseId = githubCreateRelease(projectDefs, tagName, preRelease)
+    def releaseId = githubCreateRelease(projectDefs, tagName, preRelease, releaseNotes)
     uploadToGithub(projectDefs, releaseId, projectDefs.oeffi.CREDENTIALS.asset_name_apk_file, apkFile.readBytes())
     uploadToGithub(projectDefs, releaseId, projectDefs.oeffi.CREDENTIALS.asset_name_manifest, manifestJson.getBytes("UTF-8"))
+
+    if (tempReleaseNotesFile != null)
+        tempReleaseNotesFile.delete()
 }
 
-def githubCreateRelease(Project projectDefs, String tagName, boolean preRelease) {
+def githubCreateRelease(Project projectDefs, String tagName, boolean preRelease, String releaseNotes) {
+    def remark = "${preRelease ? "pre-release" : "release"} ${tagName}"
+    if (releaseNotes != null && !releaseNotes.empty)
+        remark += "\n\n${releaseNotes}"
     def conn = ((HttpURLConnection) new URL("https://api.github.com/repos/${projectDefs.oeffi.CREDENTIALS.github_user}/${projectDefs.oeffi.CREDENTIALS.github_repo}/releases").openConnection())
     conn.requestMethod = 'POST'
     conn.setRequestProperty('Accept', 'application/vnd.github+json')
     conn.setRequestProperty('Authorization', "Bearer ${projectDefs.oeffi.CREDENTIALS.github_token}")
     conn.setRequestProperty('X-GitHub-Api-Version', '2022-11-28')
     conn.doOutput = true
-    conn.outputStream.write("{\"tag_name\":\"${tagName}\",\"prerelease\":${preRelease},\"body\":\"${preRelease ? "pre-release" : "release"} ${tagName}\"}".getBytes('UTF-8'))
+
+    def requestJSON = "{\"tag_name\":\"${tagName}\",\"prerelease\":${preRelease},\"body\":${JsonOutput.toJson(remark)}}"
+    println requestJSON
+    conn.outputStream.write(requestJSON.getBytes('UTF-8'))
     def respCode = conn.getResponseCode();
     def respBody = conn.getInputStream().getText()
     println("create release: ${respCode}: ${respBody}");
