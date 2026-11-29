@@ -161,6 +161,8 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             ViewUtils.setVisibility(currentLocationButton, !stationsOnly);
         if (contactButton != null)
             ViewUtils.setVisibility(contactButton, !stationsOnly);
+        if (alternateSearchButton != null)
+            ViewUtils.setVisibility(alternateSearchButton, !stationsOnly);
     }
 
     public boolean isStationsOnly() {
