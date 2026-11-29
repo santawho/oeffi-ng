@@ -18,10 +18,16 @@
 package de.schildbach.oeffi.util;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class KeyWordMatcher {
+    private static final Pattern queryNoWordChars = Pattern.compile("[^\\sa-z0-9=.]+");
+    private static final Pattern keywordNoWordChars = Pattern.compile("[^\\sa-z0-9=]+");
+    private static final Pattern patternSpaces = Pattern.compile("\\s+");
+
     public static class SearchableItem {
         private SearchableItem() {}
 
@@ -49,11 +55,22 @@ public final class KeyWordMatcher {
 
         private Query(final String query, final Type type) {
             this.type = type;
-            this.queryStrings = new ArrayList<>();
-            addKeyWordsFromText(query, queryStrings);
+            this.queryPatterns = new ArrayList<>();
+            if (query != null && !query.isEmpty()) {
+                final String wordsBySpaces = queryNoWordChars.matcher(toLowerCaseAscii(query)).replaceAll(" ");
+                final String[] patternStrings = patternSpaces.split(wordsBySpaces);
+                for (String patternString : patternStrings) {
+                    if (patternString.startsWith("."))
+                        patternString = "^" + patternString.substring(1);
+                    if (patternString.endsWith("."))
+                        patternString = patternString.substring(0, patternString.length() - 1) + "$";
+                    final Pattern pattern = Pattern.compile(patternString);
+                    queryPatterns.add(pattern);
+                }
+            }
         }
 
-        private final List<String> queryStrings;
+        private final List<Pattern> queryPatterns;
     }
 
     public static class Match {
@@ -85,14 +102,11 @@ public final class KeyWordMatcher {
         return new Query(filter, Query.Type.COMPLEX);
     }
 
-    private static final Pattern patternNoWordChars = Pattern.compile("[^\\sa-z0-9=]+");
-    private static final Pattern patternSpaces = Pattern.compile("\\s+");
-
     private static void addKeyWordsFromText(final String text, final List<String> keyWords) {
         if (text == null || text.isEmpty())
             return;
-        final String wordsBySpaces = patternNoWordChars.matcher(toLowerCaseAscii(text)).replaceAll(" ");
-        addWordArrayToList(patternSpaces.split(wordsBySpaces), keyWords);
+        final String wordsBySpaces = keywordNoWordChars.matcher(toLowerCaseAscii(text)).replaceAll(" ");
+        Collections.addAll(keyWords, patternSpaces.split(wordsBySpaces));
     }
 
     private static void addStringAsKeyword(final String string, final List<String> keyWords) {
@@ -110,24 +124,20 @@ public final class KeyWordMatcher {
                 .replace("ß", "ss");
     }
 
-    private static void addWordArrayToList(final String[] words, final List<String> keyWords) {
-        for (final String word : words)
-            keyWords.add(word);
-    }
-
-    private static Match matchAnd(final SearchableItem item, final List<String> queryStrings) {
+    private static Match matchAnd(final SearchableItem item, final List<Pattern> queryPatterns) {
         boolean matches;
         int score = 0;
         matches = true;
-        for (final String queryString : queryStrings) {
-            final int queryStringLength = queryString.length();
+        for (final Pattern queryPattern : queryPatterns) {
             boolean queryMatches = false;
             for (final String itemKeyWord : item.keyWords) {
-                final int itemKeyWordLength = itemKeyWord.length();
-                if (itemKeyWord.contains(queryString)) {
+                final Matcher matcher = queryPattern.matcher(itemKeyWord);
+                if (matcher.find()) {
+                    final int matchLength = matcher.end() - matcher.start();
+                    final int itemKeyWordLength = itemKeyWord.length();
                     queryMatches = true;
-                    score += queryStringLength;
-                    if (queryStringLength == itemKeyWordLength)
+                    score += matchLength;
+                    if (matchLength == itemKeyWordLength)
                         score += 10;
                 }
             }
@@ -136,19 +146,20 @@ public final class KeyWordMatcher {
         return new Match(matches, score);
     }
 
-    private static Match matchOr(final SearchableItem item, final List<String> queryStrings) {
+    private static Match matchOr(final SearchableItem item, final List<Pattern> queryPatterns) {
         boolean matches;
         int score = 0;
         matches = false;
         for (final String itemKeyWord : item.keyWords) {
             final int itemKeyWordLength = itemKeyWord.length();
             boolean itemMatches = false;
-            for (final String queryString : queryStrings) {
-                final int queryStringLength = queryString.length();
-                if (itemKeyWord.contains(queryString)) {
+            for (final Pattern queryPattern : queryPatterns) {
+                final Matcher matcher = queryPattern.matcher(itemKeyWord);
+                if (matcher.find()) {
+                    final int matchLength = matcher.end() - matcher.start();
                     itemMatches = true;
-                    score += queryStringLength;
-                    if (queryStringLength == itemKeyWordLength)
+                    score += matchLength;
+                    if (matchLength == itemKeyWordLength)
                         score += 10;
                 }
             }
@@ -157,22 +168,22 @@ public final class KeyWordMatcher {
         return new Match(matches, score);
     }
 
-    private static Match matchComplex(final SearchableItem item, final List<String> queryStrings) {
+    private static Match matchComplex(final SearchableItem item, final List<Pattern> queryPatterns) {
         return Match.NONE;
     }
 
     private static Match match(final SearchableItem item, final Query query) {
-        final List<String> queryStrings = query.queryStrings;
-        if (queryStrings.isEmpty())
+        final List<Pattern> queryPatterns = query.queryPatterns;
+        if (queryPatterns.isEmpty())
             return Match.FULL;
 
         switch (query.type) {
             case AND:
-                return matchAnd(item, queryStrings);
+                return matchAnd(item, queryPatterns);
             case OR:
-                return matchOr(item, queryStrings);
+                return matchOr(item, queryPatterns);
             case COMPLEX:
-                return matchComplex(item, queryStrings);
+                return matchComplex(item, queryPatterns);
             default:
                 return Match.NONE;
         }
