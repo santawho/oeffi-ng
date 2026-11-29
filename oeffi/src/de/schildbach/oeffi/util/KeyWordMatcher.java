@@ -57,14 +57,15 @@ public final class KeyWordMatcher {
             this.type = type;
             this.queryPatterns = new ArrayList<>();
             if (query != null && !query.isEmpty()) {
-                final String wordsBySpaces = queryNoWordChars.matcher(toLowerCaseAscii(query)).replaceAll(" ");
-                final String[] patternStrings = patternSpaces.split(wordsBySpaces);
-                for (String patternString : patternStrings) {
-                    if (patternString.startsWith("."))
-                        patternString = "^" + patternString.substring(1);
-                    if (patternString.endsWith("."))
-                        patternString = patternString.substring(0, patternString.length() - 1) + "$";
-                    final Pattern pattern = Pattern.compile(patternString);
+                final String patternWordsBySpaces = queryNoWordChars.matcher(toLowerCaseAscii(query)).replaceAll(" ");
+                for (String patternWord : patternSpaces.split(patternWordsBySpaces)) {
+                    if (patternWord.isEmpty())
+                        continue;
+                    if (patternWord.startsWith("."))
+                        patternWord = "^" + patternWord.substring(1);
+                    if (patternWord.endsWith("."))
+                        patternWord = patternWord.substring(0, patternWord.length() - 1) + "$";
+                    final Pattern pattern = Pattern.compile(patternWord);
                     queryPatterns.add(pattern);
                 }
             }
@@ -106,7 +107,11 @@ public final class KeyWordMatcher {
         if (text == null || text.isEmpty())
             return;
         final String wordsBySpaces = keywordNoWordChars.matcher(toLowerCaseAscii(text)).replaceAll(" ");
-        Collections.addAll(keyWords, patternSpaces.split(wordsBySpaces));
+        final String[] words = patternSpaces.split(wordsBySpaces);
+        for (final String word : words) {
+            if (!word.isEmpty())
+                keyWords.add(word);
+        }
     }
 
     private static void addStringAsKeyword(final String string, final List<String> keyWords) {
