@@ -91,20 +91,23 @@ public final class KeyWordMatcher {
     private static void addKeyWordsFromText(final String text, final List<String> keyWords) {
         if (text == null || text.isEmpty())
             return;
-        final String lowerCaseAscii = text
-                .toLowerCase()
-                .replace("ä", "ae")
-                .replace("ö", "oe")
-                .replace("ü", "ue")
-                .replace("ß", "ss");
-        final String wordsBySpaces = patternNoWordChars.matcher(lowerCaseAscii).replaceAll(" ");
+        final String wordsBySpaces = patternNoWordChars.matcher(toLowerCaseAscii(text)).replaceAll(" ");
         addWordArrayToList(patternSpaces.split(wordsBySpaces), keyWords);
     }
 
     private static void addStringAsKeyword(final String string, final List<String> keyWords) {
         if (string == null || string.isEmpty())
             return;
-        keyWords.add(string.toLowerCase());
+        keyWords.add(toLowerCaseAscii(string));
+    }
+
+    private static String toLowerCaseAscii(final String text) {
+        return text
+                .toLowerCase()
+                .replace("ä", "ae")
+                .replace("ö", "oe")
+                .replace("ü", "ue")
+                .replace("ß", "ss");
     }
 
     private static void addWordArrayToList(final String[] words, final List<String> keyWords) {
