@@ -406,7 +406,8 @@
     <string name="directions_alert_ssl_exception_button_dismiss">Dismiss</string>
     <string name="directions_action_restart_planning_title">Start new planning</string>
     <string name="directions_action_return_trip_title">Return trip</string>
-    <string name="directions_action_expand_title">Expand</string>
+    <string name="directions_action_options_title">More options</string>
+    <string name="directions_action_via_title">Add via-station</string>
     <string name="directions_alert_bad_link_title">Bad Link</string>
     <string name="directions_alert_bad_link_message">This link is bad or incomplete</string>
 

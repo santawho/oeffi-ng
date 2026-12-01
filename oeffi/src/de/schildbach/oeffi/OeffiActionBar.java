@@ -301,6 +301,10 @@ public class OeffiActionBar extends FrameLayout implements View.OnLayoutChangeLi
         return addButton(new AppCompatImageButton(context), drawableRes, descriptionRes);
     }
 
+    public ImageButton addColoredButton(final int drawableRes, final int descriptionRes) {
+        return addColoredButton(drawableRes, R.color.fg_action_bar_selectable_button, descriptionRes);
+    }
+
     public ImageButton addColoredButton(final int drawableRes, final int tintListRes, final int descriptionRes) {
         final AppCompatImageButton button = addButton(new AppCompatImageButton(context), drawableRes, descriptionRes);
         button.setImageTintList(getContext().getColorStateList(tintListRes));

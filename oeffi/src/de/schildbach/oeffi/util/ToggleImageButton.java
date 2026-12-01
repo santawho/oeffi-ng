@@ -26,7 +26,7 @@ import android.widget.Checkable;
 import androidx.appcompat.widget.AppCompatImageButton;
 
 public class ToggleImageButton extends AppCompatImageButton implements Checkable {
-    public static interface OnCheckedChangeListener {
+    public interface OnCheckedChangeListener {
         void onCheckedChanged(final ToggleImageButton buttonView, final boolean isChecked);
     }
 

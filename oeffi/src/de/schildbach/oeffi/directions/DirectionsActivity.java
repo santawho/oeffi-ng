@@ -48,6 +48,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.DatePicker;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 
 import de.schildbach.oeffi.util.HtmlUtils;
@@ -145,7 +146,8 @@ public class DirectionsActivity extends OeffiMainActivity implements
 
     private View quickReturnView;
     private LocationSelector locationSelector;
-    private ToggleImageButton buttonExpand;
+    private ToggleImageButton buttonOptions;
+    private ImageButton buttonVia;
     private LocationView viewFromLocation;
     private LocationView viewViaLocation;
     private LocationView viewToLocation;
@@ -353,11 +355,16 @@ public class DirectionsActivity extends OeffiMainActivity implements
             }
             // addShowMapButtonToActionBar();
             actionBar.setTitlesOnClickListener(v -> startNetworkPicker());
-            buttonExpand = actionBar.addToggleButton(R.drawable.ic_expand_white_24dp,
-                    R.string.directions_action_expand_title);
-            buttonExpand.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                expandForm(isChecked);
+            buttonOptions = actionBar.addColoredToggleButton(R.drawable.ic_filter_list_white_24dp, // ic_expand_..._24dp
+                    R.color.fg_action_bar_selectable_button,
+                    R.string.directions_action_options_title);
+            buttonOptions.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                expandOptions(isChecked);
                 updateMap();
+            });
+            buttonVia = actionBar.addColoredButton(R.drawable.ic_trip_via_24dp, R.string.directions_action_via_title);
+            buttonVia.setOnClickListener(v -> {
+                ViewUtils.setVisibility(viewViaLocation, !ViewUtils.isVisible(viewViaLocation));
             });
             if (!renderConfig.isAlternativeConnectionSearch) {
                 actionBar.addButton(R.drawable.ic_shuffle_white_24dp, R.string.directions_action_return_trip_title)
@@ -514,6 +521,7 @@ public class DirectionsActivity extends OeffiMainActivity implements
                                             : view.isChecked();
                                     setProductToggle(view, checked);
                                 }
+                                expandOptionsIfRequired();
                             })
                     .setCancelable(true)
                     .show();
@@ -527,11 +535,13 @@ public class DirectionsActivity extends OeffiMainActivity implements
             }
 
             viewDirectOption = findViewById(R.id.directions_option_direct);
+            viewDirectOption.setOnClickListener(v -> expandOptionsIfRequired());
             if (isForceDirectOption()) {
                 viewDirectOption.setChecked(true);
                 viewDirectOption.setEnabled(false);
             }
             viewBike = findViewById(R.id.directions_option_bike);
+            viewBike.setOnClickListener(v -> expandOptionsIfRequired());
             final boolean bicycleIsDefault = isBicycleTravel() && !preferBicycleCarriageOff();
             // viewBike.setChecked(bicycleIsDefault);
             viewBike.setText(bicycleIsDefault ? R.string.directions_option_without_bike : R.string.directions_option_with_bike);
@@ -793,8 +803,8 @@ public class DirectionsActivity extends OeffiMainActivity implements
             command = (Command) intent.getSerializableExtra(INTENT_EXTRA_COMMAND);
         }
 
-        final boolean haveNonDefaultProducts = initProductToggles();
-        expandFormIfRequired(haveNonDefaultProducts);
+        initProductToggles();
+        expandOptionsAndViaIfRequired();
 
         if (command != null) {
             final AutoCompleteLocationsHandler autoCompleteLocationsHandler =
@@ -935,7 +945,7 @@ public class DirectionsActivity extends OeffiMainActivity implements
         super.onResume();
         updateRefTime(false);
 
-        final boolean haveNonDefaultProducts = initProductToggles();
+        initProductToggles();
 
         // can do directions?
         final NetworkProvider networkProvider = network != null ? NetworkProviderFactory.provider(network) : null;
@@ -961,8 +971,7 @@ public class DirectionsActivity extends OeffiMainActivity implements
         };
         registerReceiver(tickReceiver, new IntentFilter(Intent.ACTION_TIME_TICK));
 
-        expandFormIfRequired(haveNonDefaultProducts);
-
+        expandOptionsAndViaIfRequired();
         setActionBarSecondaryTitleFromNetwork();
         updateFragments();
         updateGUI();
@@ -979,8 +988,8 @@ public class DirectionsActivity extends OeffiMainActivity implements
 
         //??? viewBike.setChecked(false);
 
-        final boolean haveNonDefaultProducts = initProductToggles();
-        expandFormIfRequired(haveNonDefaultProducts);
+        initProductToggles();
+        expandOptionsAndViaIfRequired();
         newQueryHistoryListAdapter();
         locationSelector.setNetwork(network, getStoredTripsUsage());
         updateGUI();
@@ -1046,6 +1055,7 @@ public class DirectionsActivity extends OeffiMainActivity implements
             updateMap();
             queryHistoryListAdapter.clearSelectedEntry();
             requestFocusFirst();
+            expandViaIfRequired();
         }
 
         @Override
@@ -1068,17 +1078,16 @@ public class DirectionsActivity extends OeffiMainActivity implements
         viewToLocation.resetBehaviour();
     }
 
-    private boolean initProductToggles() {
-        return initProductToggles(loadProductFilter());
+    private void initProductToggles() {
+        initProductToggles(loadProductFilter());
     }
 
-    private boolean initProductToggles(final Collection<Product> setProducts) {
+    private void initProductToggles(final Collection<Product> setProducts) {
         for (final ToggleImageButton view : viewProductToggles) {
             final Product product = Product.fromCode(((String) view.getTag()).charAt(0));
             final boolean checked = setProducts.contains(product);
             setProductToggle(view, checked);
         }
-        return !productsAreDefault(setProducts);
     }
 
     private void setProductToggle(final ToggleImageButton view, final boolean checked) {
@@ -1359,8 +1368,8 @@ public class DirectionsActivity extends OeffiMainActivity implements
             final Location location = locations.get(0);
             if (isTwoFingersTap) {
                 if (viewFromLocation.getLocation() != null) {
-                    expandForm(true);
                     viewViaLocation.setLocation(location);
+                    expandViaIfRequired();
                 } else {
                     viewFromLocation.setLocation(location);
                 }
@@ -1383,8 +1392,8 @@ public class DirectionsActivity extends OeffiMainActivity implements
                 if (viewViaLocation.getVisibility() == View.VISIBLE
                         && viewViaLocation.getLocation() == null
                         && viewFromLocation.getLocation() != null) {
-                    expandForm(true);
                     viewViaLocation.setLocation(location);
+                    expandViaIfRequired();
                 } else {
                     viewFromLocation.setLocation(location);
                 }
@@ -1480,7 +1489,7 @@ public class DirectionsActivity extends OeffiMainActivity implements
             }
             if (itemId == R.id.directions_location_selector_context_set_via) {
                 viewViaLocation.setLocation(location);
-                expandForm(true);
+                expandViaIfRequired();
                 return true;
             }
 
@@ -1527,32 +1536,56 @@ public class DirectionsActivity extends OeffiMainActivity implements
         mapView.zoomToAll();
     }
 
-    private void expandFormIfRequired(final boolean haveNonDefaultProducts) {
-        expandForm(
-                buttonExpand.isChecked()
-                || haveNonDefaultProducts
-                || viewViaLocation.getText() != null
-                || viewBike.isChecked()
-                || (!isForceDirectOption() && viewDirectOption.isChecked())
-        );
+    private void expandOptionsAndViaIfRequired() {
+        expandOptionsIfRequired();
+        expandViaIfRequired(false);
     }
 
-    private void expandForm(final boolean expanded) {
-        ViewUtils.setVisibility(findViewById(R.id.directions_options_container), expanded);
-        buttonExpand.setChecked(expanded);
+    private void expandOptionsIfRequired() {
+        final boolean haveSpecialValues =
+                !productsAreDefault(getProductToggles())
+                        || viewBike.isChecked()
+                        || (!isForceDirectOption() && viewDirectOption.isChecked());
+        buttonOptions.setSelected(haveSpecialValues); // makes it yellow
+        expandOptions(haveSpecialValues || buttonOptions.isChecked());
+    }
+
+    private void expandViaIfRequired() {
+        expandViaIfRequired(true);
+    }
+
+    private void expandViaIfRequired(final boolean keepOpenIfVisible) {
+        final boolean haveVia = viewViaLocation.getText() != null;
+        buttonVia.setSelected(haveVia); // makes it yellow
+        expandVia(haveVia || (keepOpenIfVisible && ViewUtils.isVisible(viewViaLocation)));
+    }
+
+    private void expandVia(final boolean expanded) {
         if (expanded) {
             initLayoutTransitions(true);
 
             final NetworkProvider networkProvider = network != null ? NetworkProviderFactory.provider(network) : null;
 
             ViewUtils.setVisibility(viewViaLocation, networkProvider != null && networkProvider.hasCapabilities(NetworkProvider.Capability.TRIPS_VIA));
+        } else {
+            initLayoutTransitions(false);
+            viewViaLocation.setVisibility(View.GONE);
+        }
+    }
+
+    private void expandOptions(final boolean expanded) {
+        buttonOptions.setChecked(expanded);
+        if (expanded) {
+            initLayoutTransitions(true);
+
+            final NetworkProvider networkProvider = network != null ? NetworkProviderFactory.provider(network) : null;
+
             ViewUtils.setVisibility(viewDirectOption, networkProvider != null && networkProvider.hasCapabilities(Capability.DIRECT_OPTION));
             ViewUtils.setVisibility(viewBike, networkProvider != null && networkProvider.hasCapabilities(Capability.BIKE_OPTION));
         } else {
             initLayoutTransitions(false);
-
-            viewViaLocation.setVisibility(View.GONE);
         }
+        ViewUtils.setVisibility(findViewById(R.id.directions_options_container), expanded);
     }
 
     private void initLayoutTransitions() {
@@ -1683,7 +1716,7 @@ public class DirectionsActivity extends OeffiMainActivity implements
         viewToLocation.setLocation(to);
         viewViaLocation.setLocation(via);
         quickReturnView.setTranslationY(0); // show
-        expandForm(!productsAreDefault(getProductToggles()) || via != null);
+        expandOptionsAndViaIfRequired();
     }
 
     protected void handleShowSavedTrip(
