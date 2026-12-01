@@ -41,12 +41,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.ViewAnimator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.AppCompatSpinner;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -274,7 +274,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     private boolean showJourneyMessages = true;
 
     private View headerView;
-    private Spinner dropdownView;
+    private AppCompatSpinner dropdownView;
     private Drawable dropdownViewBackground;
 //    private TextView nameView;
     private TextView timeView;
@@ -1108,7 +1108,6 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         final boolean isSelectable = combinedStations.size() > 1;
         dropdownView.setEnabled(isSelectable);
         dropdownView.setClickable(isSelectable);
-        dropdownView.setBackground(isSelectable ? dropdownViewBackground : null);
 
         return combinedStation;
     }

@@ -92,7 +92,7 @@
                                 android:paddingVertical="@dimen/text_padding_vertical_verylax"
                                 android:paddingHorizontal="@dimen/text_padding_horizontal"
                                 android:spinnerMode="dropdown"
-                                />
+                                android:background="@drawable/spinner_dropdown_background" />
 
     <!--                        <LinearLayout-->
     <!--                            android:layout_width="match_parent"-->
@@ -129,36 +129,38 @@
                                 android:id="@+id/departures_header_lines"
                                 android:orientation="horizontal"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content">
+                                android:layout_height="wrap_content" >
                                 <ViewAnimator
                                     android:id="@+id/departures_header_lines_container"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:layout_marginTop="@dimen/text_padding_vertical_lax"
-                                    android:layout_marginBottom="@dimen/text_padding_vertical_lax"
                                     android:measureAllChildren="false" >
 
                                     <HorizontalScrollView
                                         android:layout_width="match_parent"
-                                        android:layout_height="wrap_content" >
+                                        android:layout_height="wrap_content"
+                                        android:paddingTop="@dimen/text_padding_vertical_cram"
+                                        android:paddingBottom="@dimen/text_padding_vertical_lax" >
                                         <LinearLayout
                                             android:orientation="horizontal"
                                             android:id="@+id/departures_header_lines_compact"
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
-                                            android:paddingBottom="@dimen/text_padding_vertical_cram" />
+                                            android:paddingBottom="@dimen/text_padding_vertical" />
                                     </HorizontalScrollView>
 
                                     <androidx.core.widget.NestedScrollView
                                         android:id="@+id/departures_header_lines_full_scroll"
                                         android:layout_width="match_parent"
+                                        android:paddingTop="@dimen/text_padding_vertical_cram"
                                         android:layout_height="@dimen/departures_header_lines_scroll_max_height" >
                                         <LinearLayout
                                             android:orientation="vertical"
                                             android:id="@+id/departures_header_lines_full"
                                             android:layout_width="match_parent"
-                                            android:layout_height="wrap_content" />
+                                            android:layout_height="wrap_content"
+                                            android:paddingBottom="@dimen/text_padding_vertical_lax" />
                                     </androidx.core.widget.NestedScrollView>
                                 </ViewAnimator>
 

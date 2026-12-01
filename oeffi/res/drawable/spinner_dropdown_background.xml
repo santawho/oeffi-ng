@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Enabled State: Background + Dropdown Arrow -->
+    <item android:state_enabled="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@android:color/transparent" />
+<!--                    <padding-->
+<!--                        android:left="@dimen/text_padding_horizontal_lax"-->
+<!--                        android:top="@dimen/text_padding_vertical_verylax"-->
+<!--                        android:right="@dimen/text_padding_horizontal_lax"-->
+<!--                        android:bottom="@dimen/text_padding_vertical_verylax" />-->
+                </shape>
+            </item>
+            <item
+                android:drawable="@drawable/ic_arrow_dropdown_black_24dp"
+                android:gravity="end|center_vertical" />
+        </layer-list>
+    </item>
+
+    <!-- Disabled State: Identical Box, No Arrow -->
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+<!--            <padding-->
+<!--                android:left="@dimen/text_padding_horizontal_lax"-->
+<!--                android:top="@dimen/text_padding_vertical_verylax"-->
+<!--                android:right="@dimen/text_padding_horizontal_lax"-->
+<!--                android:bottom="@dimen/text_padding_vertical_verylax" />-->
+        </shape>
+    </item>
+</selector>
