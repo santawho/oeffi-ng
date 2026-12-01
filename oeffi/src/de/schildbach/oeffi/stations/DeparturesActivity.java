@@ -659,7 +659,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             actionBar.setPrimaryTitle(showArrivals
                     ? R.string.station_details_activity_arrivals_short_title
                     : R.string.station_details_activity_departures_short_title);
-            requestRefresh(true, false);
+            requestRefresh(true, true);
         }
 
         showArrivalsButton.setChecked(showArrivals);
@@ -684,7 +684,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     private void setListAnimation(final boolean enabled) {
         final RecyclerView.ItemAnimator animator = listView.getItemAnimator();
         if (animator != null) {
-            final long duration = enabled ? 700 : 0; // 250 would be default
+            final long duration = enabled ? 450 : 0; // 250 would be default
             animator.setChangeDuration(0);
             animator.setAddDuration(duration);
             animator.setMoveDuration(duration);
@@ -1406,7 +1406,11 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
 
         @Override
         public long getItemId(final int position) {
-            return getItem(position).hashCode();
+            final Departure item = getItem(position);
+            final JourneyRef journeyRef = item.journeyRef;
+            if (journeyRef != null)
+                return journeyRef.hashCode();
+            return item.hashCode();
         }
 
         @NonNull
