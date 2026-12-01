@@ -216,14 +216,14 @@
     <string name="navigation_event_log_entry_public_leg_start">&lt;b>Fahrt bis Ankunft&lt;/b> von %1$s in %2$s, %3$s, geplant %4$s, erwartet %5$s, Verspätung %6$s</string>
     <string name="navigation_event_log_entry_public_leg_still_running">&lt;b>Zurück in Fahrt&lt;/b> von %1$s nach %2$s</string>
     <string name="navigation_event_log_entry_public_leg_end">&lt;b>Ankunft&lt;/b> in %21s</string>
-    <string name="navigation_event_log_entry_public_leg_end_reminder">&lt;b>Demnächst Ankunft&lt;/b> in %1$s in %2$s, %3$s, erwartet %4$s, Verspätung %5$s</string>
+    <string name="navigation_event_log_entry_public_leg_end_reminder">&lt;b>Demnächst Ankunft&lt;/b> in %1$s in %2$s, %3$s, geplant %4$s, erwartet %5$s, Verspätung %6$s</string>
     <string name="navigation_event_log_entry_transfer_start">&lt;b>Übergang zu Abfahrt&lt;/b> %1$s in %2$s, %3$s, geplant %4$s, erwartet %5$s, Verspätung %6$s</string>
     <string name="navigation_event_log_entry_transfer_still_running">&lt;b>Immer noch in&lt;/b> %1$s</string>
     <string name="navigation_event_log_entry_transfer_end_reminder">&lt;b>%1$s noch für Übergang&lt;/b> nach %2$s, Fahrt %3$s, geplant %4$s, erwartet %5$s, Verspätung %6$s</string>
     <string name="navigation_event_log_entry_final_transfer_start">&lt;b>Abschließender Gang&lt;/b> nach %1$s</string>
     <string name="navigation_event_log_entry_final_transfer_end_reminder">&lt;b>%1$s noch für abschließenden Gang&lt;/b> nach %2$s</string>
-    <string name="navigation_event_log_entry_departure_delay_change">&lt;b>Verspätete Abfahrt&lt;/b> von %1$s in %2$s um %3$s, erwartet %4$s</string>
-    <string name="navigation_event_log_entry_arrival_delay_change">&lt;b>Verspätete Ankunft&lt;/b> von %1$s in %2$s um %3$s, erwartet %4$s</string>
+    <string name="navigation_event_log_entry_departure_delay_change">&lt;b>Verspätete Abfahrt&lt;/b> von %1$s in %2$s um %3$s, geplant %4$s, erwartet %5$s</string>
+    <string name="navigation_event_log_entry_arrival_delay_change">&lt;b>Verspätete Ankunft&lt;/b> von %1$s in %2$s um %3$s, geplant %4$s, erwartet %5$s</string>
     <string name="navigation_event_log_entry_departure_position_change">&lt;b>Neuer &lt;/b> %1$s für Abfahrt von %2$s in %3$s, geplant %4$s</string>
     <string name="navigation_event_log_entry_arrival_position_change">&lt;b>Neuer &lt;/b> %1$s für Ankunft von %2$s in %3$s, geplant %4$s</string>
     <string name="navigation_event_log_entry_next_transfer_critical">Der nächste Umstieg is kritisch! %1$s min</string>
@@ -239,7 +239,8 @@
     <string name="navigation_event_speak_transfer_time_very_critical_format">Anschluss in kritischer Zeit von nur noch %1$s min</string>
     <string name="navigation_event_speak_transfer_time_missed_format">Anschluss verpasst um %1$s min</string>
     <string name="navigation_event_speak_times_nodelay_format">um %1$s</string>
-    <string name="navigation_event_speak_times_nodelay_ontime_format">pünktlich um %1$s</string>
+    <string name="navigation_event_speak_times_planned_format">geplant um %1$s</string>
+    <string name="navigation_event_speak_times_ontime_format">pünktlich um %1$s</string>
     <string name="navigation_event_speak_times_delayed_format">verspätet um %3$s min, erwartet um %2$s</string>
     <string name="navigation_event_speak_position_on_unchanged_format">an Steig %1$s</string>
     <string name="navigation_event_speak_position_on_changed_format">an geändertem Steig %1$s</string>

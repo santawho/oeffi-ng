@@ -127,10 +127,14 @@ public final class Formats {
     }
 
     public static String formatTime(final TimeZoneSelector timeZoneSelector, final Date date, final int offset) {
+        if (date == null)
+            return "?";
         return formatTime(timeZoneSelector, date.getTime(), offset);
     }
 
     public static String formatTime(final TimeZoneSelector timeZoneSelector, final PTDate timestamp) {
+        if (timestamp == null)
+            return "?";
         return formatTime(timeZoneSelector, timestamp.getTime(), timestamp.getOffset());
     }
 

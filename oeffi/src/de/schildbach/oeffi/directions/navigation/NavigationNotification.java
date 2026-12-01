@@ -1992,18 +1992,29 @@ public class NavigationNotification {
         return context.getString(R.string.navigation_event_notify_position_changed_format, newText, prevText);
     }
 
-    private String timesForSpeakText(final String plannedTime, final String estimatedTime, final long delayMillis) {
+    private String timesForSpeakText(
+            final TimeZoneSelector timeZoneSelector,
+            final PTDate plannedTime, final PTDate estimatedTime) {
         if (plannedTime == null) {
             if (estimatedTime == null)
                 return "";
-            return speechResourcesContext.getString(R.string.navigation_event_speak_times_nodelay_format, estimatedTime);
+            final String speakableEstimatedTime = Formats.formatTime(timeZoneSelector, estimatedTime);
+            return speechResourcesContext.getString(R.string.navigation_event_speak_times_nodelay_format,
+                    speakableEstimatedTime);
         }
-        if (estimatedTime == null)
-            return speechResourcesContext.getString(R.string.navigation_event_speak_times_nodelay_format, plannedTime);
-        if (estimatedTime.equals(plannedTime))
-            return speechResourcesContext.getString(R.string.navigation_event_speak_times_nodelay_ontime_format, estimatedTime);
+        final String speakablePlannedTime = Formats.formatTime(timeZoneSelector, plannedTime);
+        if (estimatedTime == null) {
+            return speechResourcesContext.getString(R.string.navigation_event_speak_times_planned_format,
+                    speakablePlannedTime);
+        }
+        final String speakableEstimatedTime = Formats.formatTime(timeZoneSelector, estimatedTime);
+        if (speakableEstimatedTime.equals(speakablePlannedTime)) {
+            return speechResourcesContext.getString(R.string.navigation_event_speak_times_ontime_format,
+                    speakableEstimatedTime);
+        }
         return speechResourcesContext.getString(R.string.navigation_event_speak_times_delayed_format,
-                plannedTime, estimatedTime, Long.toString(delayMillis / 60000));
+                speakablePlannedTime, speakableEstimatedTime,
+                Long.toString((estimatedTime.getTime() - plannedTime.getTime()) / 60000L));
     }
 
     private String remainingTimeForSpeakTextAtEnd(final long remainingMillis) {
@@ -2131,8 +2142,8 @@ public class NavigationNotification {
             final Trip.Public arrivalLeg) {
         final TimeZoneSelector timeZoneSelector = getNetworkTimeZoneSelector();
         final Stop stop = departureLeg.departureStop;
-        final PTDate predictedTime = stop.getDepartureTime(false);
-        final PTDate plannedTime = stop.getDepartureTime(true);
+        final PTDate predictedTime = stop.predictedDepartureTime;
+        final PTDate plannedTime = stop.plannedDepartureTime;
         final Line line = departureLeg.line;
         final String plannedTimeString = Formats.formatTime(timeZoneSelector, plannedTime);
         final String predictedTimeString = Formats.formatTime(timeZoneSelector, predictedTime);
@@ -2165,7 +2176,7 @@ public class NavigationNotification {
                 makeSpeakableLineName(line, departureLeg.destination, stop.location),
                 NotificationSoundManager.makeSpeakableLocationName(locationName, departureLocation.language),
                 platformForSpeakText(true, stop.plannedDeparturePosition, stop.getDeparturePosition()),
-                timesForSpeakText(plannedTimeString, predictedTimeString, predictedTime.getTime() - plannedTime.getTime()),
+                timesForSpeakText(timeZoneSelector, plannedTime, predictedTime),
                 remainingTimeForSpeakTextAtEnd(timeLeftMs)));
         if (isEventNotificationsEnabled) {
             newEventNotifications.add(EventNotificationData.directionsEvent(context.getString(
@@ -2326,8 +2337,8 @@ public class NavigationNotification {
             final Trip.Public publicLeg) {
         final TimeZoneSelector timeZoneSelector = getNetworkTimeZoneSelector();
         final Stop stop = publicLeg.arrivalStop;
-        final PTDate predictedTime = stop.getArrivalTime(false);
-        final PTDate plannedTime = stop.getArrivalTime(true);
+        final PTDate predictedTime = stop.predictedArrivalTime;
+        final PTDate plannedTime = stop.plannedArrivalTime;
         final Line line = publicLeg.line;
         final Location location = publicLeg.arrival;
         final String locationName = Formats.fullLocationName(location);
@@ -2346,7 +2357,7 @@ public class NavigationNotification {
                 makeSpeakableLineName(line, publicLeg.destination, publicLeg.departureStop.location),
                 NotificationSoundManager.makeSpeakableLocationName(locationName, location.language),
                 platformForSpeakText(true, stop.plannedArrivalPosition, stop.getArrivalPosition()),
-                timesForSpeakText(plannedTimeString, predictedTimeString, predictedTime.getTime() - plannedTime.getTime()),
+                timesForSpeakText(timeZoneSelector, plannedTime, predictedTime),
                 remainingTimeForSpeakTextAtEnd(timeLeftMs)));
         if (isEventNotificationsEnabled) {
             newEventNotifications.add(EventNotificationData.directionsEvent(context.getString(
@@ -2450,8 +2461,8 @@ public class NavigationNotification {
             final boolean onlySpeak) {
         final TimeZoneSelector timeZoneSelector = getNetworkTimeZoneSelector();
         final Stop stop = arrivalLeg.arrivalStop;
-        final PTDate predictedTime = stop.getArrivalTime(false);
-        final PTDate plannedTime = stop.getArrivalTime(true);
+        final PTDate predictedTime = stop.predictedArrivalTime;
+        final PTDate plannedTime = stop.plannedArrivalTime;
         final Location location = arrivalLeg.arrival;
         final String locationName = Formats.fullLocationName(location);
         final String plannedTimeString = Formats.formatTime(timeZoneSelector, plannedTime);
@@ -2462,6 +2473,7 @@ public class NavigationNotification {
                     locationName,
                     formatTimeSpan(timeLeftMs),
                     platformForLogMessage(stop.plannedArrivalPosition, stop.getArrivalPosition()),
+                    plannedTimeString,
                     predictedTimeString,
                     formatTimeSpan(plannedTime, predictedTime))));
         }
@@ -2470,7 +2482,7 @@ public class NavigationNotification {
                 remainingTimeForSpeakText(timeLeftMs),
                 NotificationSoundManager.makeSpeakableLocationName(locationName, location.language),
                 platformForSpeakText(true, stop.plannedDeparturePosition, stop.getDeparturePosition()),
-                timesForSpeakText(plannedTimeString, predictedTimeString, predictedTime.getTime() - plannedTime.getTime())));
+                timesForSpeakText(timeZoneSelector, plannedTime, predictedTime)));
         final int notificationEnabled = getReminderNotificationEnabled(timeLeftMs);
         if (!onlySpeak && notificationEnabled > 0) {
             newEventNotifications.add(EventNotificationData.directionsEvent(context.getString(
@@ -2478,7 +2490,7 @@ public class NavigationNotification {
                     remainingTimeForNotificationText(timeLeftMs),
                     locationName,
                     platformForNotificationMessage(stop.plannedArrivalPosition, stop.getArrivalPosition()),
-                    predictedTimeString,
+                    predictedTime == null ? plannedTimeString : predictedTimeString,
                     formatTimeSpan(plannedTime, predictedTime))));
         }
         if (departureLeg != null) {
@@ -2505,8 +2517,8 @@ public class NavigationNotification {
             final boolean onlySpeak) {
         final TimeZoneSelector timeZoneSelector = getNetworkTimeZoneSelector();
         final Stop stop = toPublicLeg.departureStop;
-        final PTDate predictedTime = stop.getDepartureTime(false);
-        final PTDate plannedTime = stop.getDepartureTime(true);
+        final PTDate predictedTime = stop.predictedDepartureTime;
+        final PTDate plannedTime = stop.plannedDepartureTime;
         final Line line = toPublicLeg.line;
         final String plannedTimeString = Formats.formatTime(timeZoneSelector, plannedTime);
         final String predictedTimeString = Formats.formatTime(timeZoneSelector, predictedTime);
@@ -2525,7 +2537,7 @@ public class NavigationNotification {
                 remainingTimeForSpeakText(timeLeftMs),
                 makeSpeakableLineName(line, toPublicLeg.destination, stop.location),
                 platformForSpeakText(true, stop.plannedDeparturePosition, stop.getDeparturePosition()),
-                timesForSpeakText(plannedTimeString, predictedTimeString, predictedTime.getTime() - plannedTime.getTime())));
+                timesForSpeakText(timeZoneSelector, plannedTime, predictedTime)));
         final int notificationEnabled = getReminderNotificationEnabled(timeLeftMs);
         if (!onlySpeak && notificationEnabled > 0) {
             newEventNotifications.add(EventNotificationData.directionsEvent(context.getString(
@@ -2533,7 +2545,7 @@ public class NavigationNotification {
                     remainingTimeForNotificationText(timeLeftMs),
                     makeNotificationLineName(line, toPublicLeg.destination, stop.location),
                     platformForNotificationMessage(stop.plannedDeparturePosition, stop.getDeparturePosition()),
-                    predictedTimeString,
+                    predictedTime == null ? plannedTimeString : predictedTimeString,
                     formatTimeSpan(plannedTime, predictedTime))));
         }
     }
@@ -2542,8 +2554,8 @@ public class NavigationNotification {
         final TimeZoneSelector timeZoneSelector = getNetworkTimeZoneSelector();
         final Stop stop = publicLeg.departureStop;
         final Line line = publicLeg.line;
-        final PTDate predictedTime = stop.getDepartureTime(false);
-        final PTDate plannedTime = stop.getDepartureTime(true);
+        final PTDate predictedTime = stop.predictedDepartureTime;
+        final PTDate plannedTime = stop.plannedDepartureTime;
         final String plannedTimeString = Formats.formatTime(timeZoneSelector, plannedTime);
         final String predictedTimeString = Formats.formatTime(timeZoneSelector, predictedTime);
         final long timeLeftMs = predictedTime.getTime() - System.currentTimeMillis();
@@ -2552,10 +2564,11 @@ public class NavigationNotification {
                 line.label,
                 Formats.fullLocationName(stop.location),
                 formatTimeSpan(plannedTime, predictedTime),
+                plannedTimeString,
                 predictedTimeString)));
         newSpeakTexts.add(speechResourcesContext.getString(
                 R.string.navigation_event_speak_departure_delay_change,
-                timesForSpeakText(plannedTimeString, predictedTimeString, predictedTime.getTime() - plannedTime.getTime()),
+                timesForSpeakText(timeZoneSelector, plannedTime, predictedTime),
                 remainingTimeForSpeakTextAtEnd(timeLeftMs)));
         if (isEventNotificationsEnabled) {
             newEventNotifications.add(EventNotificationData.changeEvent(context.getString(
@@ -2563,7 +2576,7 @@ public class NavigationNotification {
                     makeNotificationLineName(line, publicLeg.destination, stop.location),
                     Formats.fullLocationName(stop.location),
                     formatTimeSpan(plannedTime, predictedTime),
-                    predictedTimeString,
+                    predictedTime == null ? plannedTimeString : predictedTimeString,
                     remainingTimeForNotificationAtEnd(timeLeftMs))));
         }
     }
@@ -2573,8 +2586,8 @@ public class NavigationNotification {
         final TimeZoneSelector timeZoneSelector = getNetworkTimeZoneSelector();
         final Stop stop = publicLeg.arrivalStop;
         final Line line = publicLeg.line;
-        final PTDate predictedTime = stop.getArrivalTime(false);
-        final PTDate plannedTime = stop.getArrivalTime(true);
+        final PTDate predictedTime = stop.predictedArrivalTime;
+        final PTDate plannedTime = stop.plannedArrivalTime;
         final String plannedTimeString = Formats.formatTime(timeZoneSelector, plannedTime);
         final String predictedTimeString = Formats.formatTime(timeZoneSelector, predictedTime);
         final long timeLeftMs = predictedTime.getTime() - System.currentTimeMillis();
@@ -2583,10 +2596,11 @@ public class NavigationNotification {
                 line.label,
                 Formats.fullLocationName(stop.location),
                 formatTimeSpan(plannedTime, predictedTime),
+                plannedTimeString,
                 predictedTimeString)));
         newSpeakTexts.add(speechResourcesContext.getString(
                 R.string.navigation_event_speak_arrival_delay_change,
-                timesForSpeakText(plannedTimeString, predictedTimeString, predictedTime.getTime() - plannedTime.getTime()),
+                timesForSpeakText(timeZoneSelector, plannedTime, predictedTime),
                 remainingTimeForSpeakTextAtEnd(timeLeftMs)));
         if (isEventNotificationsEnabled) {
             newEventNotifications.add(EventNotificationData.changeEvent(context.getString(
@@ -2594,7 +2608,7 @@ public class NavigationNotification {
                     makeNotificationLineName(line, publicLeg.destination, publicLeg.departureStop.location),
                     Formats.fullLocationName(stop.location),
                     formatTimeSpan(plannedTime, predictedTime),
-                    predictedTimeString,
+                    predictedTime == null ? plannedTimeString : predictedTimeString,
                     remainingTimeForNotificationAtEnd(timeLeftMs))));
         }
     }
@@ -2677,7 +2691,8 @@ public class NavigationNotification {
     }
 
     private String formatTimeSpan(final Date earlier, final Date later) {
-        return formatTimeSpan(later.getTime() - earlier.getTime(), "+");
+        return formatTimeSpan(earlier == null || later == null ? 0
+                : later.getTime() - earlier.getTime(), "+");
     }
 
     private String formatTimeSpan(final long timeDiffMs) {
