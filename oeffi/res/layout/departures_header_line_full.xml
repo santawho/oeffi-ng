@@ -11,7 +11,7 @@
         android:id="@+id/departures_header_line_line"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="@dimen/font_size_small" />
+        android:textSize="@dimen/font_size_normal" />
 
     <TextView
         android:id="@+id/departures_header_line_destination"
@@ -22,6 +22,6 @@
         android:ellipsize="middle"
         android:singleLine="true"
         android:textColor="@color/fg_significant"
-        android:textSize="@dimen/font_size_small" />
+        android:textSize="@dimen/font_size_normal" />
 
 </LinearLayout>
