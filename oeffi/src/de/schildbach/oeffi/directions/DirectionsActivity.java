@@ -529,6 +529,9 @@ public class DirectionsActivity extends OeffiMainActivity implements
             };
             for (final ToggleImageButton view : viewProductToggles) {
                 view.setOnLongClickListener(productLongClickListener);
+                view.setOnClickListener(v -> {
+                    expandOptionsIfRequired();
+                });
                 view.setOnCheckedChangeListener((buttonView, isChecked) -> {
                     setProductToggle(buttonView, isChecked);
                 });
