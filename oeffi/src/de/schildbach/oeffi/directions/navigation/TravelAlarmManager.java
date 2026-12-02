@@ -146,7 +146,8 @@ public class TravelAlarmManager {
     }
 
     public int getTimeRatioPercent() {
-        return getSharedPreferences().getInt(PREF_KEY_TRAVELALARM_TIME_RATIO, 33);
+        return Math.max(0, Math.min(100, getSharedPreferences()
+                .getInt(PREF_KEY_TRAVELALARM_TIME_RATIO, 33)));
     }
 
     @SuppressLint("DefaultLocale")
@@ -207,9 +208,11 @@ public class TravelAlarmManager {
         return getMinutePreferenceInMillis(PREF_KEY_TRAVELALARM_DEPARTURE_LEAD_TIME, 30);
     }
 
-    private long getWeightedTime(final long earliestEventTime, final long estimatedEventTime) {
+    private long getWeightedTime(final long earliestEventTime, final long estimatedEventTime, final long now) {
+        final long earliestTime = Math.max(earliestEventTime, now);
+        final long latestTime = Math.max(estimatedEventTime, now);
         final int timeRatioPercent = getTimeRatioPercent();
-        return (earliestEventTime * (100 - timeRatioPercent) + estimatedEventTime * timeRatioPercent) / 100;
+        return (earliestTime * (100 - timeRatioPercent) + latestTime * timeRatioPercent) / 100;
     }
 
     public long getStartAlarm(
@@ -220,7 +223,7 @@ public class TravelAlarmManager {
         if (explicitSettingMs == 0)
             return 0;
         else if (explicitSettingMs > 0)
-            return getWeightedTime(earliestEventTime, estimatedEventTime) - explicitSettingMs;
+            return getWeightedTime(earliestEventTime, estimatedEventTime, now) - explicitSettingMs;
 
         long alarmTimeBeforeEventMs = getDefaultTimeStart(networkId, stationId, walkMinutes);
         if (alarmTimeBeforeEventMs < 0) {
@@ -228,7 +231,7 @@ public class TravelAlarmManager {
             if (alarmTimeBeforeEventMs <= 0)
                 return 0;
         }
-        final long alarmTimeMs = getWeightedTime(earliestEventTime, estimatedEventTime) - alarmTimeBeforeEventMs;
+        final long alarmTimeMs = getWeightedTime(earliestEventTime, estimatedEventTime, now) - alarmTimeBeforeEventMs;
         final long leadTime = getStartAlarmLeadTime();
         if (alarmTimeMs - beginningOfNavigation < leadTime)
             return 0;
@@ -242,12 +245,12 @@ public class TravelAlarmManager {
         if (explicitSettingMs == 0)
             return 0;
         else if (explicitSettingMs > 0)
-            return getWeightedTime(earliestEventTime, estimatedEventTime) - explicitSettingMs;
+            return getWeightedTime(earliestEventTime, estimatedEventTime, now) - explicitSettingMs;
 
         final long alarmTimeBeforeEventMs = getArrivalAlarmTimeDefault();
         if (alarmTimeBeforeEventMs <= 0)
             return 0;
-        final long alarmTimeMs = getWeightedTime(earliestEventTime, estimatedEventTime) - alarmTimeBeforeEventMs;
+        final long alarmTimeMs = getWeightedTime(earliestEventTime, estimatedEventTime, now) - alarmTimeBeforeEventMs;
         final long leadTime = getArrivalAlarmLeadTime();
         if (alarmTimeMs - beginningOfLeg < leadTime)
             return 0;
@@ -261,12 +264,12 @@ public class TravelAlarmManager {
         if (explicitSettingMs == 0)
             return 0;
         else if (explicitSettingMs > 0)
-            return getWeightedTime(earliestEventTime, estimatedEventTime) - explicitSettingMs;
+            return getWeightedTime(earliestEventTime, estimatedEventTime, now) - explicitSettingMs;
 
         final long alarmTimeBeforeEventMs = getDepartureAlarmTimeDefault();
         if (alarmTimeBeforeEventMs <= 0)
             return 0;
-        final long alarmTimeMs = getWeightedTime(earliestEventTime, estimatedEventTime) - alarmTimeBeforeEventMs;
+        final long alarmTimeMs = getWeightedTime(earliestEventTime, estimatedEventTime, now) - alarmTimeBeforeEventMs;
         final long leadTime = getDepartureAlarmLeadTime();
         if (alarmTimeMs - beginningOfChangeover < leadTime)
             return 0;
