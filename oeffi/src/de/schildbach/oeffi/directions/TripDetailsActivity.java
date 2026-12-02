@@ -1646,8 +1646,8 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
         isRowSimulated |= isHighlightedLocation;
 
         stopsView.setColumnCollapsed(1, collapseColumns.collapseDateColumn);
-        stopsView.setColumnCollapsed(3, collapseColumns.collapseDelayColumn);
-        stopsView.setColumnCollapsed(4, collapseColumns.collapsePositionColumn);
+        stopsView.setColumnCollapsed(4, collapseColumns.collapseDelayColumn);
+        stopsView.setColumnCollapsed(5, collapseColumns.collapsePositionColumn);
 
         final TextView messageView = row.findViewById(R.id.trip_details_public_entry_message);
         if (message != null) {
