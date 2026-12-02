@@ -8,17 +8,31 @@ plugins {
 //    id 'androidsvgdrawable'
 }
 
-def now = new Date()
-def timeInt = (int) (now.getTime() / 60000)
 def timeFmt = new SimpleDateFormat('yyyyMMddHHmm')
 timeFmt.setTimeZone(TimeZone.getTimeZone('UTC'))
-def timeStr = timeFmt.format(now)
+def tagTimestamp = new Date();
+def isRebuild = false
+// REBUILD_VERSION_NAME to be defined in gradle.properties
+def matcher = (project.findProperty("REBUILD_VERSION_NAME") ?: "") =~ /^[a-z]*([0-9]*)[^0-9].*$/
+if (matcher.find()) {
+    isRebuild = true;
+    tagTimestamp =  timeFmt.parse(matcher.group(1))
+    println "rebuilding version ${tagTimestamp}"
+}
+//def tagTimestamp = new Date()
+def timeInt = (int) (tagTimestamp.getTime() / 60000)
+def timeStr = timeFmt.format(tagTimestamp)
+println "timeStr = ${timeStr}"
 timeFmt = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US)
 timeFmt.setTimeZone(TimeZone.getTimeZone('UTC'))
-def timeModifiedStr = timeFmt.format(new Date(now.getTime() + 60000 * 5))
+def timeModifiedStr = timeFmt.format(new Date(tagTimestamp.getTime() + 60000 * 5))
 def githubTag = "v${timeStr}"
 def gitBranch = getCurrentGitBranch()
 println "gitBranch = ${gitBranch}"
+
+// must be set to "" in order to remove the "-ng" appendix from the version name
+// should the app ever appear on F-Droid, this is a must, because they cannot deal with it
+def NG_versionname_tag = "-ng"
 
 def CREDENTIALS = [:]
 ext {
@@ -121,7 +135,8 @@ android {
             dimension 'generation'
             applicationId "${CREDENTIALS.applicationId}"
             // applicationIdSuffix '.ng'
-            versionNameSuffix "-ng${CREDENTIALS.editionName ? "-${CREDENTIALS.editionName}" : ''}"
+            // versionNameSuffix "-ng${CREDENTIALS.editionName ? "-${CREDENTIALS.editionName}" : ''}"
+            versionNameSuffix "${NG_versionname_tag}${CREDENTIALS.editionName ? "-${CREDENTIALS.editionName}" : ''}"
             resValue "string", "app_name", "Öffi NG${CREDENTIALS.editionName ? " ${CREDENTIALS.editionName}" : ''}"
             resValue "string", "about_git_url", "${CREDENTIALS.github_url}"
             resValue "string", "about_forum_url", "${CREDENTIALS.forum_url}"
@@ -291,15 +306,18 @@ dependencies {
 afterEvaluate {
     assembleNgFullRelease.doLast {
         // runs always after the NG full release build
-        createRelease(projectDefs, githubTag, new File("${projectDefs.projectDir}/build/outputs/apk/ngFull/release/oeffi-studio-ng-full-release.apk"), false, timeInt)
+        if (isRebuild) return
+        createRelease(projectDefs, githubTag, new File("${projectDefs.projectDir}/build/outputs/apk/ngFull/release/oeffi-studio-ng-full-release.apk"), false, timeInt, "${timeStr}${NG_versionname_tag}")
     }
     assembleNgPreRelease.doLast {
         // runs always after the NG pre-release build
-        createRelease(projectDefs, githubTag, new File("${projectDefs.projectDir}/build/outputs/apk/ngPre/release/oeffi-studio-ng-pre-release.apk"), true, timeInt)
+        if (isRebuild) return
+        createRelease(projectDefs, githubTag, new File("${projectDefs.projectDir}/build/outputs/apk/ngPre/release/oeffi-studio-ng-pre-release.apk"), true, timeInt, "${timeStr}${NG_versionname_tag}")
     }
     assembleNgDevRelease.doLast {
         // runs always after the NG dev release build
         // installRelease(projectDefs, new File("${projectDefs.projectDir}/build/outputs/apk/ngDev/release/oeffi-studio-ng-dev-release.apk"))
+        if (isRebuild) return
         uploadRelease(projectDefs, new File("${projectDefs.projectDir}/build/outputs/apk/ngDev/release/oeffi-studio-ng-dev-release.apk"))
     }
 }
@@ -326,11 +344,11 @@ def execAdb(String adbCommand) {
         throw new ProcessExecutionException(adb.err.text)
 }
 
-def createRelease(Project projectDefs, String tagName, File apkFile, boolean preRelease, int versionCode) {
-    println "Creating ${ preRelease ? "pre-release" : "release" } ${tagName} from ${apkFile.absolutePath}"
+def createRelease(Project projectDefs, String tagName, File apkFile, boolean preRelease, int versionCode, String versionName) {
+    println "Creating ${ preRelease ? "pre-release" : "release" } ${tagName} (\"${versionName}\") from ${apkFile.absolutePath}"
     if (!apkFile.exists()) {
         println "${apkFile.absolutePath} does not exist"
-        throw "${apkFile.absolutePath} does not exist";
+        throw new ProcessExecutionException("${apkFile.absolutePath} does not exist")
     }
     File tempReleaseNotesFile
     def releaseNotes = null
@@ -347,6 +365,7 @@ def createRelease(Project projectDefs, String tagName, File apkFile, boolean pre
     } else {
         println "release notes not found at ${releaseNotesFile}"
     }
+//throw new ProcessExecutionException("stop here")
 
     def gitTagCommand = "git tag ${tagOptions} ${tagName}"
     println "--> ${gitTagCommand}"
@@ -356,8 +375,7 @@ def createRelease(Project projectDefs, String tagName, File apkFile, boolean pre
     println "--> ${gitPushCommand}"
     gitPushCommand.execute().waitFor()
 
-
-    def manifestJson = "{\"tag\": \"${tagName}\", \"prerelease\": ${preRelease}, \"versionCode\": ${versionCode}}"
+    def manifestJson = "{\"tag\": \"${tagName}\", \"prerelease\": ${preRelease}, \"versionCode\": ${versionCode}, \"versionName\": ${versionName}}"
 
     def releaseId = githubCreateRelease(projectDefs, tagName, preRelease, releaseNotes)
     uploadToGithub(projectDefs, releaseId, projectDefs.oeffi.CREDENTIALS.asset_name_apk_file, apkFile.readBytes())
@@ -385,7 +403,7 @@ def githubCreateRelease(Project projectDefs, String tagName, boolean preRelease,
     def respBody = conn.getInputStream().getText()
     println("create release: ${respCode}: ${respBody}");
     if (!respCode.equals(201))
-        throw respBody
+        throw new ProcessExecutionException(respBody)
     def resp = (Map) new JsonSlurper().parseText(respBody)
     return resp.id.toString();
 }
@@ -405,7 +423,7 @@ def uploadToGithub(Project projectDefs, String releaseId, String assetName, byte
     def respBody = conn.getInputStream().getText()
     println("upload ${assetName}: ${respCode}: ${respBody}")
     if (!respCode.equals(201))
-        throw respBody
+        throw new ProcessExecutionException(respBody)
 }
 
 def getCurrentGitBranch() {
