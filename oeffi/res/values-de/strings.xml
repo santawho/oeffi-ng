@@ -79,6 +79,9 @@
         Auf den meisten Geräten werden diese Dateien von mehreren Nutzerprofilen gemeinsam genutzt.
     </string>
 
+    <!-- menu -->
+    <string name="context_menu_copy_title">Kopieren</string>
+
     <!-- data provider preferences -->
     <string name="network_preferences_title">Datenquelle</string>
     <string name="network_preferences_provider_title">Verkehrsnetz</string>
@@ -523,6 +526,7 @@
     <string name="trip_details_time_left_hours">Noch &lt;b>%1$d Stunden&lt;/b></string>
     <string name="trip_details_time_left_days">Noch &lt;b>%1$d Tage&lt;/b></string>
     <string name="trip_details_no_time_left">&lt;b>*** JETZT ***&lt;/b></string>
+    <string name="trip_details_clipdata_label">Meldungen für %1$s</string>
     <string name="navigation_next_event_no_time_left">JETZT</string>
     <string name="navigation_next_event_action_departure">verbleiben bis Abfahrt in</string>
     <string name="navigation_next_event_action_departure_now">Abfahrt in</string>

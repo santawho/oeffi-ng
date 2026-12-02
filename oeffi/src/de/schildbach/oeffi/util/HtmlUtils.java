@@ -33,6 +33,10 @@ public final class HtmlUtils {
         return Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT);
     }
 
+    public static String plainTextFromHtml(final String html) {
+        return Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString();
+    }
+
     public static String escapeHtml(final String text) {
         return Html.escapeHtml(text);
     }

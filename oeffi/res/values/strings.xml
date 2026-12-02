@@ -79,6 +79,9 @@
         On most devices these files are shared among multiple user profiles.
     </string>
 
+    <!-- menu -->
+    <string name="context_menu_copy_title">Copy</string>
+
     <!-- data provider preferences -->
     <string name="network_preferences_title">Data Provider</string>
     <string name="network_preferences_provider_title">Transport network</string>
@@ -529,6 +532,7 @@
     <string name="trip_details_time_left_hours">&lt;b>%1$d hours&lt;/b> left</string>
     <string name="trip_details_time_left_days">&lt;b>%1$d days&lt;/b> left</string>
     <string name="trip_details_no_time_left">&lt;b>*** NOW ***&lt;/b></string>
+    <string name="trip_details_clipdata_label">Messages for %1$s</string>
     <string name="navigation_next_event_no_time_left">NOW</string>
     <string name="navigation_next_event_action_departure">remaining until departure at</string>
     <string name="navigation_next_event_action_departure_now">departure at</string>

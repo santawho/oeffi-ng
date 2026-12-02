@@ -22,6 +22,8 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -1659,8 +1661,8 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
                         message.substring(0, Math.min(message.length(), 60)));
                 messageView.setTextColor(colorInsignificant);
             };
-            final Spanned html = HtmlUtils.spannedFromHtml(HtmlUtils.makeLinksClickableInHtml(displayMessage));
-            messageView.setText(html);
+            final String html = HtmlUtils.makeLinksClickableInHtml(displayMessage);
+            messageView.setText(HtmlUtils.spannedFromHtml(html));
             messageView.setMovementMethod(LinkMovementMethod.getInstance());
             messageView.setOnClickListener(v -> {
                 tripRenderer.legExpandStates.put(new TripRenderer.LegKey(leg),
@@ -1668,7 +1670,20 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
                                 (isStopsExpanded ? TripRenderer.LEG_EXPAND_STATE_STOPS : 0));
                 updateGUI();
             });
-
+            messageView.setOnLongClickListener(v -> {
+                final PopupMenu popupMenu = new PopupMenu(this, R.menu.text_context, v);
+                popupMenu.setOnMenuItemClickListener(item -> {
+                    final int itemId = item.getItemId();
+                    if (itemId == R.id.text_context_copy) {
+                        final String label = getString(R.string.trip_details_clipdata_label, line.label);
+                        ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
+                                .setPrimaryClip(ClipData.newHtmlText(label, HtmlUtils.plainTextFromHtml(html), html));
+                    }
+                    return true;
+                });
+                popupMenu.show();
+                return true;
+            });
         } else {
             messageView.setVisibility(View.GONE);
         }
