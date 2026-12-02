@@ -330,7 +330,7 @@ public class JourneyViewHolder extends RecyclerView.ViewHolder {
             final int position = getAdapterPosition();
             if (position != RecyclerView.NO_POSITION) {
                 return contextMenuItemListener.onStationContextMenuItemClick(position, station.network,
-                        station.location, station.getDepartures(), item.getItemId());
+                        station.location, station.getDepartures(), station.getLines(), item.getItemId());
             }
             return false;
         });

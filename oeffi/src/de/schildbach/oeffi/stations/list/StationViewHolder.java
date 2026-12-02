@@ -598,7 +598,7 @@ public class StationViewHolder extends RecyclerViewNG.HorizontalSwipeHolder {
     private boolean onStationContextMenuItemClick(final int position, final int menuItemId) {
         return contextMenuItemListener.onStationContextMenuItemClick(
                 position, station.network,
-                station.location, station.getDepartures(),
+                station.location, station.getDepartures(), station.getLines(),
                 menuItemId);
     }
 

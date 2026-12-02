@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ViewAnimator;
 import androidx.activity.result.contract.ActivityResultContract;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -53,11 +54,11 @@ import de.schildbach.oeffi.util.Toast;
 import de.schildbach.oeffi.widget.NearestFavoriteStationWidgetService;
 import de.schildbach.pte.NetworkId;
 import de.schildbach.pte.dto.Departure;
+import de.schildbach.pte.dto.LineDestination;
 import de.schildbach.pte.dto.Location;
 import de.schildbach.pte.dto.LocationType;
 import de.schildbach.pte.dto.Product;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Set;
 
@@ -296,10 +297,15 @@ public class FavoriteStationsActivity extends OeffiActivity
         DeparturesActivity.start(FavoriteStationsActivity.this, stationNetwork, station, null);
     }
 
-    public boolean onStationContextMenuItemClick(final int adapterPosition, final NetworkId stationNetwork,
-            final Location station, final @Nullable List<Departure> departures, final int menuItemId) {
+    public boolean onStationContextMenuItemClick(
+            final int adapterPosition,
+            final NetworkId stationNetwork,
+            final Location station,
+            final @Nullable List<Departure> departures,
+            final @Nullable List<LineDestination> lines,
+            final int menuItemId) {
         if (menuItemId == R.id.station_context_show_departures) {
-            DeparturesActivity.start(FavoriteStationsActivity.this, stationNetwork, station, null, departures);
+            DeparturesActivity.start(FavoriteStationsActivity.this, stationNetwork, station, lines, null, departures);
             return true;
         } else if (menuItemId == R.id.station_context_nearby_departures) {
             StationsActivity.start(FavoriteStationsActivity.this, stationNetwork, station, null, getReturnHereIntent());

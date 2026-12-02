@@ -130,8 +130,10 @@ public class FavoriteStationViewHolder extends RecyclerViewNG.HorizontalSwipeHol
         contextMenu.setOnMenuItemClickListener(item -> {
             final int position = getAdapterPosition();
             if (position != RecyclerView.NO_POSITION) {
-                return contextMenuItemListener.onStationContextMenuItemClick(position, network, station,
-                        null, item.getItemId());
+                return contextMenuItemListener.onStationContextMenuItemClick(
+                        position, network, station,
+                        null, null,
+                        item.getItemId());
             }
             return false;
         });
@@ -148,7 +150,9 @@ public class FavoriteStationViewHolder extends RecyclerViewNG.HorizontalSwipeHol
     @Override
     public void onRevealRight(final int adapterPosition) {
         contextMenuItemListener.onStationContextMenuItemClick(
-                adapterPosition, network, station, null,
+                adapterPosition,
+                network, station,
+                null, null,
                 R.id.station_context_remove_favorite);
     }
 

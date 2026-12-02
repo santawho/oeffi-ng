@@ -59,6 +59,7 @@ import android.widget.ViewAnimator;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresPermission;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -104,6 +105,7 @@ import de.schildbach.oeffi.util.Toast;
 import de.schildbach.oeffi.util.locationview.LocationView;
 import de.schildbach.oeffi.widget.NearestFavoriteStationWidgetService;
 import de.schildbach.pte.NetworkId;
+import de.schildbach.pte.dto.LineDestination;
 import de.schildbach.pte.provider.NetworkProvider;
 import de.schildbach.pte.provider.NetworkProvider.Capability;
 import de.schildbach.pte.dto.Departure;
@@ -119,7 +121,6 @@ import de.schildbach.pte.dto.StationDepartures;
 import de.schildbach.pte.dto.SuggestLocationsResult;
 import okhttp3.HttpUrl;
 
-import javax.annotation.Nullable;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -1347,6 +1348,7 @@ public class StationsActivity extends OeffiMainActivity implements StationsAware
                                         StationDepartures newDepartures = null;
                                         for (final StationDepartures subStationDepartures : result.stationDepartures) {
                                             final String subStationId = subStationDepartures.location.id;
+                                            final List<LineDestination> stationLines = subStationDepartures.lines;
                                             final List<Departure> departures = subStationDepartures.getNonCancelledDepartures();
 //                                            log.debug("got {} for {}", departures.size(), subStationId);
                                             // Trim departures
@@ -1363,15 +1365,18 @@ public class StationsActivity extends OeffiMainActivity implements StationsAware
                                                     // substation already known
 //                                                    if (subStation.requestedAt == null && !departures.isEmpty()) {
 //                                                        log.debug("    taking");
-                                                        subStation.setDepartures(departures);
-                                                        subStation.departureQueryStatus = QueryDeparturesResult.Status.OK;
-                                                        subStation.updatedAt = now;
-                                                        subStation.requestedAt = now;
+                                                    if (stationLines != null)
+                                                        subStation.setLines(stationLines);
+                                                    subStation.setDepartures(departures);
+                                                    subStation.departureQueryStatus = QueryDeparturesResult.Status.OK;
+                                                    subStation.updatedAt = now;
+                                                    subStation.requestedAt = now;
 //                                                    }
                                                 } else {
 //                                                    log.debug("  for new station");
                                                     // a new substation appeared
                                                     final Station newStation = new Station(network, subStationDepartures.location);
+                                                    newStation.setLines(stationLines);
                                                     stations.add(newStation);
                                                     stationsMap.put(newStation.location.id, newStation);
                                                     newStation.setDepartures(departures);
@@ -1401,6 +1406,8 @@ public class StationsActivity extends OeffiMainActivity implements StationsAware
                                             } else {
 //                                                log.debug("  ... with new departures");
                                                 // new departures for requested station
+                                                if (newDepartures.lines != null)
+                                                    requestedStation.setLines(newDepartures.lines);
                                                 requestedStation.setDepartures(newDepartures.departures);
                                                 requestedStation.departureQueryStatus = QueryDeparturesResult.Status.OK;
                                                 requestedStation.updatedAt = now;
@@ -1409,6 +1416,7 @@ public class StationsActivity extends OeffiMainActivity implements StationsAware
 //                                            log.debug("requested station is UNKNOWN with new departures");
                                             // first departures for requested station
                                             final Station newStation = new Station(network, newDepartures.location);
+                                            newStation.setLines(newDepartures.lines);
                                             stations.add(newStation);
                                             stationsMap.put(newStation.location.id, newStation);
                                             newStation.setDepartures(newDepartures.departures);
@@ -1730,8 +1738,12 @@ public class StationsActivity extends OeffiMainActivity implements StationsAware
         return null;
     }
 
-    public boolean onStationContextMenuItemClick(final int adapterPosition, final NetworkId network,
-            final Location station, final @Nullable List<Departure> departures, final int menuItemId) {
+    public boolean onStationContextMenuItemClick(
+            final int adapterPosition,
+            final NetworkId network, final Location station,
+            final @Nullable List<Departure> departures,
+            final @Nullable List<LineDestination> lines,
+            final int menuItemId) {
         if (menuItemId == R.id.station_context_add_favorite) {
             if (StationsActivity.this.addFavorite(station))
                 stationListAdapter.notifyItemChanged(adapterPosition);
@@ -1749,7 +1761,7 @@ public class StationsActivity extends OeffiMainActivity implements StationsAware
                 stationListAdapter.notifyItemChanged(adapterPosition);
             return true;
         } else if (menuItemId == R.id.station_context_show_departures) {
-            DeparturesActivity.start(StationsActivity.this, network, station, presetTime, departures);
+            DeparturesActivity.start(StationsActivity.this, network, station, lines, presetTime, departures);
             return true;
         } else if (menuItemId == R.id.station_context_directions_from) {
             DirectionsActivity.start(StationsActivity.this,

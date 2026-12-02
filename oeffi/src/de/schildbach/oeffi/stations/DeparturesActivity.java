@@ -114,13 +114,14 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     public static final String INTENT_EXTRA_STATION = DeparturesActivity.class.getName() + ".station";
     public static final String INTENT_EXTRA_PRESETTIME = DeparturesActivity.class.getName() + ".presettime";
     public static final String INTENT_EXTRA_DEPARTURES = DeparturesActivity.class.getName() + ".departures";
+    public static final String INTENT_EXTRA_STATION_LINES = DeparturesActivity.class.getName() + ".stationlines";
     public static final String INTENT_EXTRA_JOURNEYREF = DeparturesActivity.class.getName() + ".journeyref";
     public static final String INTENT_EXTRA_DEPARTURETIME = DeparturesActivity.class.getName() + ".departuretime";
 
     public static void start(
             final Context context, final NetworkId networkId,
             final Location station, final Date presetTime) {
-        start(context, networkId, station, presetTime, null, false, null);
+        start(context, networkId, station, null, presetTime, null, false, null);
     }
 
     public static void start(
@@ -128,20 +129,24 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             final Location station, final Date presetTime,
             final boolean newTask,
             final Intent returnToIntent) {
-        start(context, networkId, station, presetTime, null, newTask, returnToIntent);
+        start(context, networkId, station, null, presetTime, null, newTask, returnToIntent);
     }
 
     public static void start(
             final Context context, final NetworkId networkId,
-            final Location station, final Date presetTime,
-            final @NonNull List<Departure> departures) {
-        start(context, networkId, station, presetTime, departures, false, null);
+            final Location station,
+            final @Nullable List<LineDestination> stationLines,
+            final Date presetTime,
+            final @Nullable List<Departure> departures) {
+        start(context, networkId, station, stationLines, presetTime, departures, false, null);
     }
 
     private static void start(
             final Context context, final NetworkId networkId,
-            final Location station, final Date presetTime,
-            final List<Departure> departures,
+            final Location station,
+            final @Nullable List<LineDestination> stationLines,
+            final Date presetTime,
+            final @Nullable List<Departure> departures,
             final boolean newTask,
             final Intent returnToIntent) {
         if (station.type != LocationType.STATION) {
@@ -152,6 +157,9 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         Intent intent = DeparturesActivity.fillIntent(
                 new Intent(context, DeparturesActivity.class),
                 networkId, station, presetTime);
+        if (stationLines != null) {
+            intent.putExtra(DeparturesActivity.INTENT_EXTRA_STATION_LINES, new ArrayList<>(stationLines));
+        }
         if (departures != null) {
             final int size = Math.min(departures.size(), MAX_DEPARTURES);
             final ArrayList<Departure> shortenedList = new ArrayList<>(size);
@@ -159,8 +167,9 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                 shortenedList.add(departures.get(i));
             intent.putExtra(DeparturesActivity.INTENT_EXTRA_DEPARTURES, shortenedList);
         }
-        if (newTask)
+        if (newTask) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         intent = addFinishingPendingIntent(context, intent, returnToIntent);
         context.startActivity(intent);
     }
@@ -469,6 +478,11 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         final Station station = new Station(network, (Location) Objects.deserializeFromString(stationSerialized));
         this.presetJourneyRef = (JourneyRef) Objects.deserializeFromString(intent.getStringExtra(INTENT_EXTRA_JOURNEYREF));
         this.presetDepartureTime = (Date) Objects.deserializeFromString(intent.getStringExtra(INTENT_EXTRA_DEPARTURETIME));
+        if (intent.hasExtra(INTENT_EXTRA_STATION_LINES)) {
+            @SuppressWarnings("unchecked") final List<LineDestination> uncheckedLines = (List<LineDestination>)
+                    intent.getSerializableExtra(INTENT_EXTRA_STATION_LINES);
+            station.setLines(uncheckedLines);
+        }
         if (intent.hasExtra(INTENT_EXTRA_DEPARTURES)) {
             @SuppressWarnings("unchecked") final List<Departure> uncheckedDepartures = (List<Departure>)
                     intent.getSerializableExtra(INTENT_EXTRA_DEPARTURES);
