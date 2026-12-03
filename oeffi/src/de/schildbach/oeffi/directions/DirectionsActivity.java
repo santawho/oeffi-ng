@@ -527,14 +527,15 @@ public class DirectionsActivity extends OeffiMainActivity implements
                     .show();
                 return true;
             };
-            for (final ToggleImageButton view : viewProductToggles) {
-                view.setOnLongClickListener(productLongClickListener);
-                view.setOnClickListener(v -> {
+            for (final ToggleImageButton buttonView : viewProductToggles) {
+                buttonView.setOnLongClickListener(productLongClickListener);
+                buttonView.setOnClickListener(v -> {
+                    setProductToggle(buttonView, buttonView.isChecked());
                     expandOptionsIfRequired();
                 });
-                view.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                    setProductToggle(buttonView, isChecked);
-                });
+//                buttonView.setOnCheckedChangeListener((v, isChecked) -> {
+//                    setProductToggle(buttonView, isChecked);
+//                });
             }
 
             viewDirectOption = findViewById(R.id.directions_option_direct);
