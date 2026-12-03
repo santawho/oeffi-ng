@@ -48,7 +48,7 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
     private ImageButton filterPoiButton;
     private boolean filterStations, filterAddresses, filterPois;
 
-    private List<Location> locations = new LinkedList<>();
+    private List<LocationSuggestionsCollector.Result> locations = new LinkedList<>();
 
     public AutoCompleteLocationAdapter(
             final LocationView locationView,
@@ -108,9 +108,24 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
             }
         }
 
-        final Location location = locations.get(position);
-        final LocationTextView textView = row.findViewById(R.id.location_dropdown_entry_text);
-        textView.setLocation(location);
+        final LocationSuggestionsCollector.Result result = locations.get(position);
+        final LocationTextView locationTextView = row.findViewById(R.id.location_dropdown_entry_text);
+        locationTextView.setLocation(result.location);
+        final Integer colorId;
+        switch (result.type) {
+            case HISTORY:
+                colorId = R.color.fg_location_suggestion_history;
+                break;
+            case FAVORITE:
+                colorId = R.color.fg_location_suggestion_favorite;
+                break;
+            case NETWORK:
+            default:
+                colorId = null;
+                break;
+        }
+        if (colorId != null)
+            locationTextView.setTextColor(locationTextView.getContext().getColor(colorId));
 
         return row;
     }
@@ -152,8 +167,9 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
                 if (filterAddresses) suggestedLocationTypes.add(LocationType.ADDRESS);
                 if (filterPois) suggestedLocationTypes.add(LocationType.POI);
             }
-            final List<Location> results = LocationSuggestionsCollector.collectSuggestions(
-                    constraint, suggestedLocationTypes, network, usage, searchProviderId);
+            final List<LocationSuggestionsCollector.Result> results = LocationSuggestionsCollector
+                    .collectSuggestions(constraint, suggestedLocationTypes,
+                            network, usage, searchProviderId);
             if (results != null) {
                 filterResults.values = results;
                 filterResults.count = results.size();
@@ -166,7 +182,7 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
         @Override
         protected void publishResults(final CharSequence constraint, final FilterResults filterResults) {
             if (filterResults.values != null) {
-                @SuppressWarnings("unchecked") final List<Location> uncheckedValues = (List<Location>) filterResults.values;
+                @SuppressWarnings("unchecked") final List<LocationSuggestionsCollector.Result> uncheckedValues = (List<LocationSuggestionsCollector.Result>) filterResults.values;
                 locations = uncheckedValues;
                 notifyDataSetChanged();
             }

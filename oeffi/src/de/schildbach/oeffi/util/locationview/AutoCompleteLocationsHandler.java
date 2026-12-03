@@ -143,7 +143,7 @@ public class AutoCompleteLocationsHandler {
                 criteria.setAccuracy(Criteria.ACCURACY_COARSE);
                 locationHelper.startLocation(criteria, true, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
             } else {
-                final List<Location> locations = LocationSuggestionsCollector.collectSuggestions(
+                final List<LocationSuggestionsCollector.Result> locations = LocationSuggestionsCollector.collectSuggestions(
                         constraint,
                         stationsOnly
                                 ? EnumSet.of(LocationType.STATION)
@@ -163,13 +163,14 @@ public class AutoCompleteLocationsHandler {
         });
     }
 
-    private Location getMatchingLocation(final List<Location> locations) {
+    private Location getMatchingLocation(final List<LocationSuggestionsCollector.Result> locations) {
         if (locations == null || locations.isEmpty())
             return null;
         int numLocationsChecked = 0;
         int bestMatchNumProducts = 0;
         Location bestMatchLocation = null;
-        for (final Location location : locations) {
+        for (final LocationSuggestionsCollector.Result locationResult : locations) {
+            final Location location = locationResult.location;
             final Set<Product> locationProducts = location.products;
             if (locationProducts == null) {
                 // no products, then this location was maybe loaded from the history database

@@ -277,13 +277,13 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             if (parent == null)
                 return;
 
-            final Location location = (Location) parent.getItemAtPosition(position);
+            final LocationSuggestionsCollector.Result result = (LocationSuggestionsCollector.Result) parent.getItemAtPosition(position);
 
             // workaround for NPE
-            if (location == null)
+            if (result == null)
                 return;
 
-            setLocation(location);
+            setLocation(result.location);
 
             fireChanged();
             afterLocationViewInput(false);

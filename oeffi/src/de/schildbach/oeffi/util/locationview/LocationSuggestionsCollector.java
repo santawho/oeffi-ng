@@ -2,6 +2,8 @@ package de.schildbach.oeffi.util.locationview;
 
 import android.database.Cursor;
 
+import androidx.annotation.Nullable;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,7 +30,35 @@ import de.schildbach.pte.dto.SuggestLocationsResult;
 public class LocationSuggestionsCollector {
     private static final Logger log = LoggerFactory.getLogger(LocationSuggestionsCollector.class);
 
-    public static List<Location> collectSuggestions(
+    public static class Result {
+        public enum Type {
+            NETWORK,
+            FAVORITE,
+            HISTORY,
+        }
+
+        public final Type type;
+        public final Location location;
+
+        public Result(final Type type, final Location location) {
+            this.type = type;
+            this.location = location;
+        }
+
+        @Override
+        public boolean equals(@Nullable final Object obj) {
+            if (!(obj instanceof Result))
+                return false;
+            return location.equals(((Result) obj).location);
+        }
+
+        @Override
+        public int hashCode() {
+            return location.hashCode();
+        }
+    }
+
+    public static List<Result> collectSuggestions(
             final CharSequence aConstraint,
             final AbstractSet<LocationType> suggestedLocationTypes,
             final NetworkId network,
@@ -48,7 +78,7 @@ public class LocationSuggestionsCollector {
         final boolean selectAddresses = suggestedLocationTypes.contains(LocationType.ADDRESS);
         final boolean selectPOIs = suggestedLocationTypes.contains(LocationType.POI);
         try {
-            final List<Location> results = new LinkedList<>();
+            final List<Result> results = new LinkedList<>();
 
             loadResultsFromFavoriteStations(constraint, network, results);
             loadResultsFromQueryHistory(constraint, network, usage, results);
@@ -57,8 +87,9 @@ public class LocationSuggestionsCollector {
                     suggestedLocationTypes,
                     results);
 
-            final List<Location> filteredResults = new ArrayList<>();
-            for (final Location location : results) {
+            final List<Result> filteredResults = new ArrayList<>();
+            for (final Result result : results) {
+                final Location location = result.location;
                 boolean use = false;
                 switch (location.type) {
                     case STATION: use = selectStations; break;
@@ -66,7 +97,7 @@ public class LocationSuggestionsCollector {
                     case POI: use = selectPOIs; break;
                 }
                 if (use)
-                    filteredResults.add(location);
+                    filteredResults.add(result);
             }
 
             if (!filteredResults.isEmpty())
@@ -79,10 +110,19 @@ public class LocationSuggestionsCollector {
         }
     }
 
+    private static void addToResults(
+            final Result.Type type,
+            final Location location,
+            final List<Result> results) {
+        final Result result = new Result(type, location);
+        if (!results.contains(result))
+            results.add(result);
+    }
+
     private static void loadResultsFromFavoriteStations(
             final String constraint,
             final NetworkId network,
-            final List<Location> results) {
+            final List<Result> results) {
         final Cursor cursor = Application.getInstance().getContentResolver().query(
                 FavoriteStationsProvider.CONTENT_URI(), null,
                 FavoriteStationsProvider.KEY_TYPE + "=? AND "
@@ -120,8 +160,7 @@ public class LocationSuggestionsCollector {
                     location = new Location(type, id, coord, null, "★ " + nickName);
                 else
                     location = new Location(type, id, coord, place, name);
-                if (!results.contains(location))
-                    results.add(location);
+                addToResults(Result.Type.FAVORITE, location, results);
             }
         }
         cursor.close();
@@ -135,7 +174,7 @@ public class LocationSuggestionsCollector {
             final String constraint,
             final NetworkId network,
             final String usage,
-            final List<Location> results) {
+            final List<Result> results) {
         final Cursor cursor = Application.getInstance().getContentResolver().query(
                 QueryHistoryProvider.CONTENT_URI_BUILDER(network, usage)
                         .appendQueryParameter(QueryHistoryProvider.QUERY_PARAM_Q, constraint)
@@ -172,10 +211,8 @@ public class LocationSuggestionsCollector {
                 final Point fromCoord = fromLat != 0 || fromLon != 0
                         ? Point.from1E6(fromLat, fromLon) : null;
                 final String fromPlace = cursor.getString(fromPlaceC);
-                final Location location = new Location(fromType, fromId, fromCoord, fromPlace,
-                        fromName);
-                if (!results.contains(location))
-                    results.add(location);
+                addToResults(Result.Type.HISTORY, new Location(
+                        fromType, fromId, fromCoord, fromPlace, fromName), results);
             }
             final String toName = cursor.getString(toNameC);
             if (toName.toLowerCase(Constants.DEFAULT_LOCALE).contains(lowerCaseConstraint)) {
@@ -187,9 +224,8 @@ public class LocationSuggestionsCollector {
                 final Point toCoord = toLat != 0 || toLon != 0 ? Point.from1E6(toLat, toLon)
                         : null;
                 final String toPlace = cursor.getString(toPlaceC);
-                final Location location = new Location(toType, toId, toCoord, toPlace, toName);
-                if (!results.contains(location))
-                    results.add(location);
+                addToResults(Result.Type.HISTORY, new Location(
+                        toType, toId, toCoord, toPlace, toName), results);
             }
         }
         cursor.close();
@@ -200,7 +236,7 @@ public class LocationSuggestionsCollector {
             final NetworkId network,
             final LocationSearchProviderId searchProviderId,
             final AbstractSet<LocationType> suggestedLocationTypes,
-            final List<Location> results
+            final List<Result> results
     ) throws IOException {
         final int constraintLength = constraint.length();
         if (constraintLength >= 3) {
@@ -212,10 +248,8 @@ public class LocationSuggestionsCollector {
                     .suggestLocations(constraint, suggestedLocationTypes, maxLocations);
             if (suggestLocationsResult.status == SuggestLocationsResult.Status.OK) {
                 final List<Location> foundLocations = suggestLocationsResult.getLocations();
-                for (final Location location : foundLocations) {
-                    if (!results.contains(location))
-                        results.add(location);
-                }
+                for (final Location location : foundLocations)
+                    addToResults(Result.Type.NETWORK, location, results);
             }
         }
     }
