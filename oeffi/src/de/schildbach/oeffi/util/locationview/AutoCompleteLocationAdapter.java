@@ -18,19 +18,26 @@
 package de.schildbach.oeffi.util.locationview;
 
 import android.app.Activity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Filter;
 import android.widget.Filterable;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 
 import de.schildbach.oeffi.R;
+import de.schildbach.oeffi.network.NetworkProviderFactory;
+import de.schildbach.oeffi.util.LineView;
+import de.schildbach.pte.dto.Line;
+import de.schildbach.pte.dto.Product;
+import de.schildbach.pte.provider.NetworkProvider;
 import de.schildbach.pte.provider.locationsearch.LocationSearchProviderId;
 import de.schildbach.pte.NetworkId;
 import de.schildbach.pte.dto.Location;
@@ -89,12 +96,13 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
 
     @Override
     public View getView(final int position, final View aRow, final ViewGroup parent) {
-        final LinearLayout row;
+        final LayoutInflater layoutInflater = getActivity().getLayoutInflater();
 
+        final ViewGroup row;
         if (aRow != null) {
-            row = (LinearLayout) aRow;
+            row = (ViewGroup) aRow;
         } else {
-            row = (LinearLayout) getActivity().getLayoutInflater().inflate(R.layout.location_dropdown_entry, null);
+            row = (ViewGroup) layoutInflater.inflate(R.layout.location_dropdown_entry, null);
             if (position == 0 && !stationsOnly) {
                 filterStationButton = row.findViewById(R.id.location_view_filter_station);
                 filterAddressButton = row.findViewById(R.id.location_view_filter_address);
@@ -109,8 +117,9 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
         }
 
         final LocationSuggestionsCollector.Result result = locations.get(position);
+        final Location location = result.location;
         final LocationTextView locationTextView = row.findViewById(R.id.location_dropdown_entry_text);
-        locationTextView.setLocation(result.location);
+        locationTextView.setLocation(location);
         final Integer colorId;
         switch (result.type) {
             case HISTORY:
@@ -125,7 +134,22 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
                 break;
         }
         if (colorId != null)
-            locationTextView.setTextColor(locationTextView.getContext().getColor(colorId));
+            locationTextView.setTextColor(getActivity().getColor(colorId));
+
+        final Set<Product> products = location.products;
+        final LineView lineView = row.findViewById(R.id.location_dropdown_entry_products);
+        if (products == null || products.isEmpty()) {
+            lineView.setVisibility(View.GONE);
+        } else {
+            lineView.setVisibility(View.VISIBLE);
+            final ArrayList<Product> productsList = new ArrayList<>(products);
+            productsList.sort(Product.NATURAL_ORDER);
+            final ArrayList<Line> productLines = new ArrayList<>();
+            final NetworkProvider networkProvider = NetworkProviderFactory.provider(network);
+            for (final Product product : productsList)
+                productLines.add(NetworkProvider.productLine(networkProvider, product));
+            lineView.setLines(productLines);
+        }
 
         return row;
     }
