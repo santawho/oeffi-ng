@@ -31,7 +31,8 @@ def gitBranch = getCurrentGitBranch()
 println "gitBranch = ${gitBranch}"
 
 // must be set to "" in order to remove the "-ng" appendix from the version name
-// should the app ever appear on F-Droid, this is a must, because they cannot deal with it
+// should the app ever appear on F-droid, this is a must,
+// because they cannot deal with it in auto-update mode
 def NG_versionname_tag = "-ng"
 
 def CREDENTIALS = [:]
@@ -39,8 +40,12 @@ ext {
     oeffi = [:]
 }
 
+CREDENTIALS.github_user = "NOUSER"
+CREDENTIALS.github_repo = "NOREPO"
+CREDENTIALS.github_token = "NOTOKEN"
 def oeffi_ng_password = System.getenv('OEFFI_NG_JKS_PASSWORD')
 if (!oeffi_ng_password) {
+    oeffi_ng_password = "NOPASSWORD"
     def propsFile = file('../../passwords.properties')
     if (propsFile.exists()) {
         propsFile.withInputStream {
@@ -51,16 +56,7 @@ if (!oeffi_ng_password) {
             CREDENTIALS.github_repo = props.get('github.repo')
             CREDENTIALS.github_token = props.get('github.token')
         }
-    } else {
-        oeffi_ng_password = "NOPASSWORD"
-        CREDENTIALS.github_user = "NOUSER"
-        CREDENTIALS.github_repo = "NOREPO"
-        CREDENTIALS.github_token = "NOTOKEN"
     }
-} else {
-    CREDENTIALS.github_user = "NOUSER"
-    CREDENTIALS.github_repo = "NOREPO"
-    CREDENTIALS.github_token = "NOTOKEN"
 }
 
 def androidManifest = new XmlSlurper().parse("../oeffi/AndroidManifest.xml")
@@ -117,15 +113,17 @@ android {
     }
 
     signingConfigs {
-        oeffi_ng {
-            storeFile file("../../oeffi-ng.jks")
-            keyAlias "apk"
-            storePassword oeffi_ng_password
-            keyPassword oeffi_ng_password
+        if (oeffi_ng_password != "NOPASSWORD") {
+            oeffi_ng {
+                storeFile file("../../oeffi-ng.jks")
+                keyAlias "apk"
+                storePassword oeffi_ng_password
+                keyPassword oeffi_ng_password
 
-            enableV2Signing true
-            enableV3Signing true
-            enableV4Signing true
+                enableV2Signing true
+                enableV3Signing true
+                enableV4Signing true
+            }
         }
     }
 
@@ -217,10 +215,15 @@ android {
             resValue "string", "app_url_path_prefix", "/@apps/oeffi-ng${CREDENTIALS.editionName ? "-${CREDENTIALS.editionName}" : ''}-debug/"
         }
         release {
-            signingConfig = signingConfigs.oeffi_ng
+            // signingConfig signingConfigs.oeffi_ng
+            signingConfig signingConfigs.findByName("oeffi_ng") // also accepts undefined config
         }
         releaseNoUpload {
             initWith release
+        }
+        unsignedRelease {
+            initWith release
+            signingConfig null
         }
 //        releaseWithProguard {
 //            initWith release
@@ -249,6 +252,11 @@ androidComponents {
         def releaseType = flavors["releaseType"]
         if (variantBuilder.buildType == "debug") {
             if (releaseType != "dev") {
+                println("--> disabled")
+                variantBuilder.enable = false
+            }
+        } else if (variantBuilder.buildType == "unsignedRelease") {
+            if (releaseType != "full") {
                 println("--> disabled")
                 variantBuilder.enable = false
             }
@@ -317,8 +325,7 @@ afterEvaluate {
     assembleNgDevRelease.doLast {
         // runs always after the NG dev release build
         // installRelease(projectDefs, new File("${projectDefs.projectDir}/build/outputs/apk/ngDev/release/oeffi-studio-ng-dev-release.apk"))
-        if (isRebuild) return
-        uploadRelease(projectDefs, new File("${projectDefs.projectDir}/build/outputs/apk/ngDev/release/oeffi-studio-ng-dev-release.apk"))
+        uploadReleaseToDevice(projectDefs, new File("${projectDefs.projectDir}/build/outputs/apk/ngDev/release/oeffi-studio-ng-dev-release.apk"))
     }
 }
 
@@ -327,7 +334,7 @@ def installRelease(Project projectDefs, File apkFile) {
     execAdb "install ${apkFile.absolutePath}"
 }
 
-def uploadRelease(Project projectDefs, File apkFile) {
+def uploadReleaseToDevice(Project projectDefs, File apkFile) {
     println "Installing from ${apkFile.absolutePath}"
     execAdb "push ${apkFile.absolutePath} /sdcard/Download/oeffi.apk"
     // execAdb "shell am start -a android.intent.action.VIEW -d \"content://com.android.externalstorage.documents/document/primary%3ADownload%2Foeffi.apk\" -t \"application/vnd.android.package-archive\" -f 1"
@@ -345,6 +352,10 @@ def execAdb(String adbCommand) {
 }
 
 def createRelease(Project projectDefs, String tagName, File apkFile, boolean preRelease, int versionCode, String versionName) {
+    if (projectDefs.oeffi.CREDENTIALS.github_repo == "NOREPO") {
+        println "not creating release, because release repository is not set"
+        return
+    }
     println "Creating ${ preRelease ? "pre-release" : "release" } ${tagName} (\"${versionName}\") from ${apkFile.absolutePath}"
     if (!apkFile.exists()) {
         println "${apkFile.absolutePath} does not exist"
