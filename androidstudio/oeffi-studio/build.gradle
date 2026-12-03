@@ -386,7 +386,7 @@ def createRelease(Project projectDefs, String tagName, File apkFile, boolean pre
     println "--> ${gitPushCommand}"
     gitPushCommand.execute().waitFor()
 
-    def manifestJson = "{\"tag\": \"${tagName}\", \"prerelease\": ${preRelease}, \"versionCode\": ${versionCode}, \"versionName\": ${versionName}}"
+    def manifestJson = "{\"tag\": \"${tagName}\", \"prerelease\": ${preRelease}, \"versionCode\": ${versionCode}, \"versionName\": \"${versionName}\"}"
 
     def releaseId = githubCreateRelease(projectDefs, tagName, preRelease, releaseNotes)
     uploadToGithub(projectDefs, releaseId, projectDefs.oeffi.CREDENTIALS.asset_name_apk_file, apkFile.readBytes())
