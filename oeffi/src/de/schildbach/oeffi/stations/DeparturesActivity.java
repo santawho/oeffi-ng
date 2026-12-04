@@ -223,9 +223,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                 if (products.isEmpty() && station.location.products != null)
                     products.addAll(station.location.products);
             }
-            final ArrayList<Product> productsList = new ArrayList<>(products);
-            productsList.sort(Product.NATURAL_ORDER);
-            return productsList;
+            return Product.sortNaturally(products);
         }
     }
     private final List<CombinedStation> combinedStations = new ArrayList<>();
