@@ -127,8 +127,21 @@ public class LocationSuggestionsCollector {
             final Location location,
             final List<Result> results) {
         final Result result = new Result(source, location);
-        if (!results.contains(result))
-            results.add(result);
+        final int existsAt = results.indexOf(result);
+        if (existsAt >= 0) {
+            final Result existing = results.get(existsAt);
+            final Set<Product> existingProducts = existing.location.products;
+            if (existingProducts == null || existingProducts.isEmpty()) {
+                final Set<Product> newProducts = location.products;
+                if (newProducts != null && !newProducts.isEmpty()) {
+                    final Result crafted = new Result(existing.source, location);
+                    results.set(existsAt, crafted);
+                    return crafted;
+                }
+            }
+            return existing;
+        }
+        results.add(result);
         return result;
     }
 
