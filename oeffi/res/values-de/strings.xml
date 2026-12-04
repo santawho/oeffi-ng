@@ -362,6 +362,7 @@
     <string name="directions_location_view_coordinate">Koordinate</string>
     <string name="directions_location_view_menu_description">mehr</string>
     <string name="directions_location_view_clear_description">löschen</string>
+    <string name="directions_location_view_railonly_description">nur Bahnöfe</string>
     <string name="directions_location_view_mode_description">Typ wechseln</string>
     <string name="directions_from">Von …</string>
     <string name="directions_via">Über …</string>

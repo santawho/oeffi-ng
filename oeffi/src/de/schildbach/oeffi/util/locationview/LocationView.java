@@ -22,6 +22,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.database.Cursor;
 import android.location.Address;
@@ -38,7 +39,6 @@ import android.util.SparseArray;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.widget.AutoCompleteTextView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView.OnEditorActionListener;
@@ -49,6 +49,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresPermission;
 import de.schildbach.oeffi.util.PopupMenu;
+
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 
@@ -68,6 +69,7 @@ import de.schildbach.oeffi.util.Formats;
 import de.schildbach.oeffi.util.GeocoderThread;
 import de.schildbach.oeffi.util.LocationHelper;
 import de.schildbach.oeffi.util.LocationUtils;
+import de.schildbach.oeffi.util.ToggleImageButton;
 import de.schildbach.oeffi.util.ViewUtils;
 import de.schildbach.pte.provider.locationsearch.LocationSearchProviderId;
 import de.schildbach.pte.NetworkId;
@@ -98,16 +100,18 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
 
     private Listener listener;
 
-    private AutoCompleteTextView textView;
+    private AutoCompleteTextViewExt textView;
     private ViewGroup typeButtons;
     private ViewGroup actionButtons;
     private ImageButton menuButton;
     private ImageButton contactButton;
     private ImageButton currentLocationButton;
+    private ImageButton nearbySearchButton;
     private ImageButton favoriteStationButton;
     private ImageButton mapButton;
     private ImageButton alternateSearchButton;
     private ImageButton clearButton;
+    private ToggleImageButton railOnlyButton;
     private ImageButton modeButton;
     private AutoCompleteLocationAdapter autoCompleteLocationAdapter;
     private TextWatcher textChangedListener;
@@ -272,6 +276,10 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
     private void setup(final Context context) {
         inflate(context, R.layout.location_view, this);
         textView = findViewById(R.id.location_view_text);
+        textView.setOnClickListener(v -> {
+            if (isInNearbySearch)
+                textView.showDropDown();
+        });
         textView.setOnItemClickListener((parent, view, position, id) -> {
             // workaround for NPE
             if (parent == null)
@@ -283,6 +291,7 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             if (result == null)
                 return;
 
+            stopNearbySearch();
             setLocation(result.location);
 
             fireChanged();
@@ -297,6 +306,9 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             }
 
             public void onTextChanged(final CharSequence s, final int start, final int before, final int count) {
+                if (isInNearbySearch)
+                    return;
+
                 locationType = LocationType.ANY;
                 id = null;
                 hint = null;
@@ -317,6 +329,7 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
         favoriteStationButton = findViewById(R.id.location_view_favorite_station_button);
         mapButton = findViewById(R.id.location_view_map_button);
         currentLocationButton = findViewById(R.id.location_view_current_location_button);
+        nearbySearchButton = findViewById(R.id.location_view_nearby_button);
         menuButton.setOnClickListener((view) -> {
             final PopupMenu popupMenu = new PopupMenu(getContext(), R.menu.directions_location_context, view);
             popupMenu.findItem(R.id.directions_location_map)
@@ -329,6 +342,8 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
                 final int itemId = item.getItemId();
                 if (itemId == R.id.directions_location_current_location)
                     setToCurrentLocation();
+                if (itemId == R.id.directions_location_nearby)
+                    startNearbySearch();
                 else if (itemId == R.id.directions_location_map)
                     selectFromMap();
                 else if (itemId == R.id.directions_location_contact)
@@ -346,6 +361,7 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
         contactButton.setOnClickListener(v -> selectFromContacts());
         favoriteStationButton.setOnClickListener(v -> selectFromFavoriteStation());
         currentLocationButton.setOnClickListener(v -> setToCurrentLocation());
+        nearbySearchButton.setOnClickListener(v -> startNearbySearch());
         mapButton.setOnClickListener(v -> selectFromMap());
         alternateSearchButton.setOnClickListener(v -> toggleAlternateSearchProviderNominatim());
 
@@ -353,6 +369,22 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
         clearButton.setOnClickListener((view) -> {
             reset();
             textView.requestFocus();
+        });
+
+        railOnlyButton = findViewById(R.id.location_view_railonly_button);
+        railOnlyButton.setImageTintList(new ColorStateList(new int[][] {
+                new int[] { android.R.attr.state_checked },
+                new int[] {}
+        }, new int[] {
+                context.getColor(R.color.fg_highlighted),
+                context.getColor(R.color.fg_insignificant)
+        }));
+        railOnlyButton.setOnCheckedChangeListener((v, isChecked) -> {
+            textView.requestFocus();
+            autoCompleteLocationAdapter.setRailOnly(isChecked);
+            textView.setText(textView.getText()); // trigger the adapter to re-filter
+            textView.showDropDown();
+            updateAppearance();
         });
 
         modeButton = findViewById(R.id.location_view_mode_button);
@@ -446,33 +478,42 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
     private ActivityResultLauncher<String> locationPermissionAcquiryLauncher;
 
     public void setToCurrentLocation() {
+        stopNearbySearch();
+
         if (resetWhenCurrentLocationRequested) {
             reset();
             fireChanged();
             return;
         }
 
-        if (ContextCompat.checkSelfPermission(getContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            acquireLocation();
-        } else if (locationPermissionAcquiryLauncher == null) {
-            locationPermissionAcquiryLauncher = getActivity().getActivityResultRegistry().register(
-                    Long.toString(System.currentTimeMillis()),
-                    new ActivityResultContracts.RequestPermission(), granted -> {
-                        locationPermissionAcquiryLauncher.unregister();
-                        locationPermissionAcquiryLauncher = null;
-                        if (granted)
-                            acquireLocation();
-                    });
-            locationPermissionAcquiryLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION);
-        }
+        startAcquireLocation();
+    }
+
+    private boolean isInNearbySearch;
+
+    public void startNearbySearch() {
+        if (isInNearbySearch)
+            return;
+        isInNearbySearch = true;
+        startAcquireLocation();
+    }
+
+    public void stopNearbySearch() {
+        if (!isInNearbySearch)
+            return;
+        textView.setAlwaysOpen(false);
+        locationHelper.stop();
+        autoCompleteLocationAdapter.stopNearbySearch();
+        isInNearbySearch = false;
     }
 
     public void selectFromMap() {
         final OeffiMapView.MapPointSelectionProvider mapPointSelectionProvider = listener.getMapPointSelectionProvider();
         if (mapPointSelectionProvider != null) {
             locationType = LocationType.COORD;
-            mapPointSelectionProvider.showMapToSelectLocation(this::onLocation);
+            mapPointSelectionProvider.showMapToSelectLocation(point -> {
+                setLocation(LocationUtils.locationFromCoord(point));
+            });
         }
     }
 
@@ -503,6 +544,8 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             favoriteStationButton.setEnabled(enabled);
         if (currentLocationButton != null)
             currentLocationButton.setEnabled(enabled);
+        if (nearbySearchButton != null)
+            nearbySearchButton.setEnabled(enabled);
         if (clearButton != null)
             clearButton.setEnabled(enabled);
     }
@@ -545,8 +588,25 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
         setAdapter(new AutoCompleteLocationAdapter(this, listener.getNetwork(), listener.getUsage(), stationsOnly));
     }
 
+    private void startAcquireLocation() {
+        if (ContextCompat.checkSelfPermission(getContext(),
+                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            acquireLocation();
+        } else if (locationPermissionAcquiryLauncher == null) {
+            locationPermissionAcquiryLauncher = getActivity().getActivityResultRegistry().register(
+                    Long.toString(System.currentTimeMillis()),
+                    new ActivityResultContracts.RequestPermission(), granted -> {
+                        locationPermissionAcquiryLauncher.unregister();
+                        locationPermissionAcquiryLauncher = null;
+                        if (granted)
+                            acquireLocation();
+                    });
+            locationPermissionAcquiryLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+    }
+
     @RequiresPermission(allOf = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION})
-    public void acquireLocation() {
+    private void acquireLocation() {
         if (!locationHelper.isRunning()) {
             final Criteria criteria = new Criteria();
             criteria.setPowerRequirement(Criteria.POWER_MEDIUM);
@@ -556,7 +616,11 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
     }
 
     public void onLocationStart(final String provider) {
-        locationType = LocationType.COORD;
+        if (isInNearbySearch) {
+            locationType = LocationType.STATION;
+        } else {
+            locationType = LocationType.COORD;
+        }
         coord = null;
         hint = res.getString(R.string.acquire_location_start, provider);
         updateAppearance();
@@ -577,11 +641,21 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
     }
 
     public void onLocation(final Point here) {
-        if (locationType == LocationType.COORD)
+        if (isInNearbySearch) {
+            autoCompleteLocationAdapter.startNearbySearch(here);
+            hint = null;
+            updateAppearance();
+            if (!textView.isPopupShowing()) {
+                textView.setAlwaysOpen(true);
+                textView.requestFocus();
+            }
+        } else if (locationType == LocationType.COORD) {
             setLocation(LocationUtils.locationFromCoord(here));
+        }
     }
 
     public void reset() {
+        stopNearbySearch();
         location = null;
         locationType = LocationType.ANY;
         stationAsAddress = false;
@@ -681,12 +755,19 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             drawableId = locationTypeIconRes(locationType);
         modeButton.setImageDrawable(ResourcesCompat.getDrawable(res, drawableId, null));
 
-        if (getText() == null) {
+        if (getText() == null && !isInNearbySearch) {
             typeButtons.setVisibility(View.VISIBLE);
             clearButton.setVisibility(View.GONE);
+            railOnlyButton.setVisibility(View.GONE);
         } else {
             typeButtons.setVisibility(View.GONE);
             clearButton.setVisibility(View.VISIBLE);
+            if (isInNearbySearch) {
+                railOnlyButton.setVisibility(View.VISIBLE);
+                railOnlyButton.setChecked(autoCompleteLocationAdapter.isRailOnly());
+            } else {
+                railOnlyButton.setVisibility(View.GONE);
+            }
         }
 
         if (hint != null)

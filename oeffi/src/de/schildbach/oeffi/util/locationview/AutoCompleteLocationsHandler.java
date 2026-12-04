@@ -144,7 +144,7 @@ public class AutoCompleteLocationsHandler {
                 locationHelper.startLocation(criteria, true, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
             } else {
                 final List<LocationSuggestionsCollector.Result> locations = LocationSuggestionsCollector.collectSuggestions(
-                        constraint,
+                        constraint.toString(),
                         stationsOnly
                                 ? EnumSet.of(LocationType.STATION)
                                 : EnumSet.of(LocationType.STATION, LocationType.ADDRESS, LocationType.POI),

@@ -36,6 +36,7 @@ import de.schildbach.oeffi.R;
 import de.schildbach.oeffi.network.NetworkProviderFactory;
 import de.schildbach.oeffi.util.LineView;
 import de.schildbach.pte.dto.Line;
+import de.schildbach.pte.dto.Point;
 import de.schildbach.pte.dto.Product;
 import de.schildbach.pte.provider.NetworkProvider;
 import de.schildbach.pte.provider.locationsearch.LocationSearchProviderId;
@@ -49,6 +50,9 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
     private final String usage;
     private final boolean stationsOnly;
     private LocationSearchProviderId searchProviderId;
+    private Point nearbySearchRefPoint;
+    private boolean railOnly;
+    private List<LocationSuggestionsCollector.Result> nearbyStations;
 
     private ImageButton filterStationButton;
     private ImageButton filterAddressButton;
@@ -142,11 +146,9 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
             lineView.setVisibility(View.GONE);
         } else {
             lineView.setVisibility(View.VISIBLE);
-            final ArrayList<Product> productsList = new ArrayList<>(products);
-            productsList.sort(Product.NATURAL_ORDER);
             final ArrayList<Line> productLines = new ArrayList<>();
             final NetworkProvider networkProvider = NetworkProviderFactory.provider(network);
-            for (final Product product : productsList)
+            for (final Product product : Product.sortNaturally(products))
                 productLines.add(NetworkProvider.productLine(networkProvider, product));
             lineView.setLines(productLines);
         }
@@ -179,10 +181,55 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
         return searchProviderId;
     }
 
+    public void startNearbySearch(final Point refPoint) {
+        nearbyStations = null;
+        nearbySearchRefPoint = refPoint;
+        railOnly = false;
+    }
+
+    public void stopNearbySearch() {
+        nearbySearchRefPoint = null;
+        nearbyStations = null;
+        railOnly = false;
+    }
+
+    public void setRailOnly(final boolean railOnly) {
+        if (railOnly == this.railOnly)
+            return;
+        this.railOnly = railOnly;
+        nearbyStations = null;
+    }
+
+    public boolean isRailOnly() {
+        return railOnly;
+    }
+
     public class LocationFilter extends Filter {
         @Override
         protected FilterResults performFiltering(final CharSequence constraint) {
             final FilterResults filterResults = new FilterResults();
+
+            if (nearbySearchRefPoint != null) {
+                if (nearbyStations == null) {
+                    nearbyStations = LocationSuggestionsCollector
+                            .collectNearbySuggestions(nearbySearchRefPoint, network, usage, railOnly);
+                    if (nearbyStations == null) {
+                        // error
+                        stopNearbySearch();
+                        return null;
+                    }
+                }
+                final List<LocationSuggestionsCollector.Result> results = LocationSuggestionsCollector
+                        .collectNearbySuggestions(nearbyStations,
+                                constraint == null ? "" : constraint.toString(),
+                                railOnly);
+                if (results != null) {
+                    filterResults.values = results;
+                    filterResults.count = results.size();
+                }
+                return filterResults;
+            }
+
             final EnumSet<LocationType> suggestedLocationTypes = EnumSet.noneOf(LocationType.class);
             if (stationsOnly) {
                 suggestedLocationTypes.add(LocationType.STATION);
@@ -192,7 +239,8 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
                 if (filterPois) suggestedLocationTypes.add(LocationType.POI);
             }
             final List<LocationSuggestionsCollector.Result> results = LocationSuggestionsCollector
-                    .collectSuggestions(constraint, suggestedLocationTypes,
+                    .collectSuggestions(constraint == null ? null : constraint.toString(),
+                            suggestedLocationTypes,
                             network, usage, searchProviderId);
             if (results != null) {
                 filterResults.values = results;
@@ -205,7 +253,7 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
 
         @Override
         protected void publishResults(final CharSequence constraint, final FilterResults filterResults) {
-            if (filterResults.values != null) {
+            if (filterResults != null && filterResults.values != null) {
                 @SuppressWarnings("unchecked") final List<LocationSuggestionsCollector.Result> uncheckedValues = (List<LocationSuggestionsCollector.Result>) filterResults.values;
                 locations = uncheckedValues;
                 notifyDataSetChanged();
@@ -214,6 +262,7 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
     }
 
     public void resetFilters() {
+        stopNearbySearch();
         filterStations = false;
         filterAddresses = false;
         filterPois = false;

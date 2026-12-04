@@ -10,8 +10,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.AbstractSet;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 
 import de.schildbach.oeffi.Application;
 import de.schildbach.oeffi.Constants;
@@ -19,6 +21,11 @@ import de.schildbach.oeffi.directions.QueryHistoryProvider;
 import de.schildbach.oeffi.network.LocationSearchProviderFactory;
 import de.schildbach.oeffi.network.NetworkProviderFactory;
 import de.schildbach.oeffi.stations.FavoriteStationsProvider;
+import de.schildbach.oeffi.util.KeyWordMatcher;
+import de.schildbach.oeffi.util.LocationUtils;
+import de.schildbach.pte.dto.NearbyLocationsResult;
+import de.schildbach.pte.dto.Product;
+import de.schildbach.pte.provider.NetworkProvider;
 import de.schildbach.pte.provider.locationsearch.LocationSearchProvider;
 import de.schildbach.pte.provider.locationsearch.LocationSearchProviderId;
 import de.schildbach.pte.NetworkId;
@@ -39,10 +46,15 @@ public class LocationSuggestionsCollector {
 
         public final Type type;
         public final Location location;
+        public KeyWordMatcher.SearchableItem searchableItem;
 
         public Result(final Type type, final Location location) {
             this.type = type;
             this.location = location;
+        }
+
+        public void setSearchableItem(final KeyWordMatcher.SearchableItem searchableItem) {
+            this.searchableItem = searchableItem;
         }
 
         @Override
@@ -59,14 +71,14 @@ public class LocationSuggestionsCollector {
     }
 
     public static List<Result> collectSuggestions(
-            final CharSequence aConstraint,
+            final String aConstraint,
             final AbstractSet<LocationType> suggestedLocationTypes,
             final NetworkId network,
             final String usage,
             final LocationSearchProviderId searchProviderId) {
         if (aConstraint == null)
             return null;
-        final String constraint = aConstraint.toString().trim();
+        final String constraint = aConstraint.trim();
         if (constraint.isEmpty())
             return null;
         if (suggestedLocationTypes.isEmpty()) {
@@ -110,13 +122,14 @@ public class LocationSuggestionsCollector {
         }
     }
 
-    private static void addToResults(
+    private static Result addToResults(
             final Result.Type type,
             final Location location,
             final List<Result> results) {
         final Result result = new Result(type, location);
         if (!results.contains(result))
             results.add(result);
+        return result;
     }
 
     private static void loadResultsFromFavoriteStations(
@@ -252,5 +265,77 @@ public class LocationSuggestionsCollector {
                     addToResults(Result.Type.NETWORK, location, results);
             }
         }
+    }
+
+    public static List<Result> collectNearbySuggestions(
+            final Point refPoint,
+            final NetworkId network, final String usage,
+            final boolean railOnly) {
+        final NetworkProvider provider = NetworkProviderFactory.provider(network);
+        try {
+            int maxDistance = 0;
+            int maxLocations = 0;
+            Set<Product> products = null;
+            if (railOnly) {
+                maxLocations = 100;
+                products = Product.RAILWAY_PRODUCTS;
+            }
+            final NearbyLocationsResult result = provider.queryNearbyLocations(
+                    EnumSet.of(LocationType.STATION),
+                    LocationUtils.locationFromCoord(refPoint),
+                    NetworkProvider.EquivalentStationsMode.KEEP_DISTINCT,
+                    maxDistance, maxLocations, products);
+            if (result.status != NearbyLocationsResult.Status.OK) {
+                log.error("failed to query nearby stations, status={}", result.status);
+                return null;
+            }
+            final List<Location> locations = result.locations;
+            if (locations == null || locations.isEmpty())
+                return null;
+            final ArrayList<Result> results = new ArrayList<>();
+            for (final Location location : locations) {
+                final KeyWordMatcher.SearchableItem searchableItem = KeyWordMatcher.createSearchableItem();
+                searchableItem.addIndexableString(location.name);
+                searchableItem.addIndexableString(location.place);
+                addToResults(Result.Type.NETWORK, location, results).setSearchableItem(searchableItem);
+            }
+            return results;
+        } catch (final IOException ioe) {
+            log.error("failed to query nearby stations", ioe);
+            return null;
+        }
+    }
+
+    public static List<Result> collectNearbySuggestions(
+            final List<Result> nearbyStations,
+            final String constraint,
+            final boolean railOnly) {
+        if (nearbyStations == null)
+            return null;
+        final KeyWordMatcher.Query query = KeyWordMatcher.createAndQuery(constraint);
+        final ArrayList<Result> results = new ArrayList<>();
+        for (final Result station : nearbyStations) {
+            if (railOnly) {
+                boolean hasTrains = false;
+                final Set<Product> products = station.location.products;
+                if (products != null) {
+                    for (final Product product : products) {
+                        if (product.isRailway()) {
+                            hasTrains = true;
+                            break;
+                        }
+                    }
+                    if (!hasTrains)
+                        continue;
+                }
+            }
+            final KeyWordMatcher.SearchableItem item = station.searchableItem;
+            if (item == null)
+                continue;
+            final KeyWordMatcher.Match match = query.matchTo(item);
+            if (match.matches)
+                results.add(station);
+        }
+        return results;
     }
 }
