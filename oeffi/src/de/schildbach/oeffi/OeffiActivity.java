@@ -178,11 +178,9 @@ public abstract class OeffiActivity extends AppCompatActivity
 
         if (network == null) {
             if (networkName != null) {
-                try {
-                    network = NetworkId.valueOf(networkName);
-                } catch (final IllegalArgumentException iae) {
+                network = NetworkId.forName(networkName);
+                if (network == null)
                     log.warn("ignoring bad network from intent: {}", networkName);
-                }
             }
             if (network == null)
                 network = prefsGetNetworkId();

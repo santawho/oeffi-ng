@@ -78,6 +78,7 @@ import androidx.core.widget.NestedScrollView;
 import androidx.lifecycle.Lifecycle;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import de.schildbach.oeffi.Application;
 import de.schildbach.oeffi.Constants;
 import de.schildbach.oeffi.DeviceAdmin;
 import de.schildbach.oeffi.DeviceLocationAware;
@@ -188,9 +189,17 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
 
         public IntentData(final Intent intent) {
             this(
-                    NetworkId.valueOf(intent.getStringExtra(INTENT_EXTRA_NETWORK_NAME)),
+                    getNetworkFromIntent(intent),
                     (Trip) intent.getSerializableExtra(INTENT_EXTRA_TRIP),
                     (RenderConfig) intent.getSerializableExtra(INTENT_EXTRA_RENDERCONFIG));
+        }
+
+        private static NetworkId getNetworkFromIntent(final Intent intent) {
+            final String name = intent.getStringExtra(INTENT_EXTRA_NETWORK_NAME);
+            final NetworkId networkId = NetworkId.forName(name);
+            if (networkId == null)
+                Application.log.warn("intent has bad network name \"{}\"", name);
+            return networkId;
         }
     }
 

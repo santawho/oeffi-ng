@@ -212,15 +212,15 @@ public class DirectionsActivity extends OeffiMainActivity implements
             final int intentFlags) {
         Intent intent = new Intent(context, DirectionsActivity.class).addFlags(intentFlags);
         if (networkId != null)
-            intent.putExtra(DirectionsActivity.INTENT_EXTRA_NETWORK_NAME, networkId.name());
+            intent.putExtra(INTENT_EXTRA_NETWORK_NAME, networkId.name());
         if (fromLocation != null)
-            intent.putExtra(DirectionsActivity.INTENT_EXTRA_FROM_LOCATION, fromLocation);
+            intent.putExtra(INTENT_EXTRA_FROM_LOCATION, fromLocation);
         if (toLocation != null)
-            intent.putExtra(DirectionsActivity.INTENT_EXTRA_TO_LOCATION, toLocation);
+            intent.putExtra(INTENT_EXTRA_TO_LOCATION, toLocation);
         if (viaLocation != null)
-            intent.putExtra(DirectionsActivity.INTENT_EXTRA_VIA_LOCATION, viaLocation);
+            intent.putExtra(INTENT_EXTRA_VIA_LOCATION, viaLocation);
         if (timeSpec != null)
-            intent.putExtra(DirectionsActivity.INTENT_EXTRA_TIME_SPEC, timeSpec);
+            intent.putExtra(INTENT_EXTRA_TIME_SPEC, timeSpec);
         if (renderConfig != null)
             intent.putExtra(INTENT_EXTRA_RENDERCONFIG, renderConfig);
         if (autoGo)
