@@ -124,8 +124,8 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
         final Location location = result.location;
         final LocationTextView locationTextView = row.findViewById(R.id.location_dropdown_entry_text);
         locationTextView.setLocation(location);
-        final Integer colorId;
-        switch (result.type) {
+        final int colorId;
+        switch (result.source) {
             case HISTORY:
                 colorId = R.color.fg_location_suggestion_history;
                 break;
@@ -134,11 +134,10 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
                 break;
             case NETWORK:
             default:
-                colorId = null;
+                colorId = R.color.fg_less_significant;
                 break;
         }
-        if (colorId != null)
-            locationTextView.setTextColor(getActivity().getColor(colorId));
+        locationTextView.setTextColor(getActivity().getColor(colorId));
 
         final Set<Product> products = location.products;
         final LineView lineView = row.findViewById(R.id.location_dropdown_entry_products);

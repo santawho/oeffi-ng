@@ -38,18 +38,18 @@ public class LocationSuggestionsCollector {
     private static final Logger log = LoggerFactory.getLogger(LocationSuggestionsCollector.class);
 
     public static class Result {
-        public enum Type {
+        public enum Source {
             NETWORK,
             FAVORITE,
             HISTORY,
         }
 
-        public final Type type;
+        public final Source source;
         public final Location location;
         public KeyWordMatcher.SearchableItem searchableItem;
 
-        public Result(final Type type, final Location location) {
-            this.type = type;
+        public Result(final Source source, final Location location) {
+            this.source = source;
             this.location = location;
         }
 
@@ -123,10 +123,10 @@ public class LocationSuggestionsCollector {
     }
 
     private static Result addToResults(
-            final Result.Type type,
+            final Result.Source source,
             final Location location,
             final List<Result> results) {
-        final Result result = new Result(type, location);
+        final Result result = new Result(source, location);
         if (!results.contains(result))
             results.add(result);
         return result;
@@ -173,7 +173,7 @@ public class LocationSuggestionsCollector {
                     location = new Location(type, id, coord, null, "★ " + nickName);
                 else
                     location = new Location(type, id, coord, place, name);
-                addToResults(Result.Type.FAVORITE, location, results);
+                addToResults(Result.Source.FAVORITE, location, results);
             }
         }
         cursor.close();
@@ -224,7 +224,7 @@ public class LocationSuggestionsCollector {
                 final Point fromCoord = fromLat != 0 || fromLon != 0
                         ? Point.from1E6(fromLat, fromLon) : null;
                 final String fromPlace = cursor.getString(fromPlaceC);
-                addToResults(Result.Type.HISTORY, new Location(
+                addToResults(Result.Source.HISTORY, new Location(
                         fromType, fromId, fromCoord, fromPlace, fromName), results);
             }
             final String toName = cursor.getString(toNameC);
@@ -237,7 +237,7 @@ public class LocationSuggestionsCollector {
                 final Point toCoord = toLat != 0 || toLon != 0 ? Point.from1E6(toLat, toLon)
                         : null;
                 final String toPlace = cursor.getString(toPlaceC);
-                addToResults(Result.Type.HISTORY, new Location(
+                addToResults(Result.Source.HISTORY, new Location(
                         toType, toId, toCoord, toPlace, toName), results);
             }
         }
@@ -262,7 +262,7 @@ public class LocationSuggestionsCollector {
             if (suggestLocationsResult.status == SuggestLocationsResult.Status.OK) {
                 final List<Location> foundLocations = suggestLocationsResult.getLocations();
                 for (final Location location : foundLocations)
-                    addToResults(Result.Type.NETWORK, location, results);
+                    addToResults(Result.Source.NETWORK, location, results);
             }
         }
     }
@@ -297,7 +297,7 @@ public class LocationSuggestionsCollector {
                 final KeyWordMatcher.SearchableItem searchableItem = KeyWordMatcher.createSearchableItem();
                 searchableItem.addIndexableString(location.name);
                 searchableItem.addIndexableString(location.place);
-                addToResults(Result.Type.NETWORK, location, results).setSearchableItem(searchableItem);
+                addToResults(Result.Source.NETWORK, location, results).setSearchableItem(searchableItem);
             }
             return results;
         } catch (final IOException ioe) {
