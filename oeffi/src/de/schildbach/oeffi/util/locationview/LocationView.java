@@ -382,7 +382,6 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
         railOnlyButton.setOnCheckedChangeListener((v, isChecked) -> {
             textView.requestFocus();
             autoCompleteLocationAdapter.setRailOnly(isChecked);
-            textView.setText(textView.getText()); // trigger the adapter to re-filter
             textView.showDropDown();
             updateAppearance();
         });
@@ -647,6 +646,7 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
             updateAppearance();
             if (!textView.isPopupShowing()) {
                 textView.setAlwaysOpen(true);
+                textView.showDropDown();
                 textView.requestFocus();
             }
         } else if (locationType == LocationType.COORD) {

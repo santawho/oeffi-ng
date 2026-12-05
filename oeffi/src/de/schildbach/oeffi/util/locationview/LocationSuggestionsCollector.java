@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +23,7 @@ import de.schildbach.oeffi.directions.QueryHistoryProvider;
 import de.schildbach.oeffi.network.LocationSearchProviderFactory;
 import de.schildbach.oeffi.network.NetworkProviderFactory;
 import de.schildbach.oeffi.stations.FavoriteStationsProvider;
+import de.schildbach.oeffi.util.GeoUtils;
 import de.schildbach.oeffi.util.KeyWordMatcher;
 import de.schildbach.oeffi.util.LocationUtils;
 import de.schildbach.pte.dto.NearbyLocationsResult;
@@ -46,7 +49,9 @@ public class LocationSuggestionsCollector {
 
         public final Source source;
         public final Location location;
+
         public KeyWordMatcher.SearchableItem searchableItem;
+        public float distanceInMeters;
 
         public Result(final Source source, final Location location) {
             this.source = source;
@@ -55,6 +60,10 @@ public class LocationSuggestionsCollector {
 
         public void setSearchableItem(final KeyWordMatcher.SearchableItem searchableItem) {
             this.searchableItem = searchableItem;
+        }
+
+        public void setDistance(final float distanceInMeters) {
+            this.distanceInMeters = distanceInMeters;
         }
 
         @Override
@@ -302,16 +311,76 @@ public class LocationSuggestionsCollector {
                 log.error("failed to query nearby stations, status={}", result.status);
                 return null;
             }
-            final List<Location> locations = result.locations;
-            if (locations == null || locations.isEmpty())
+            final List<Location> originalLocations = result.locations;
+            if (originalLocations == null || originalLocations.isEmpty())
                 return null;
+            // collect by same name
+            final HashMap<String, List<Location>> locationsByName = new HashMap<>();
+            for (final Location location : originalLocations) {
+                final String name = location.name + "@@" + location.place;
+                List<Location> list = locationsByName.get(name);
+                if (list == null) {
+                    list = new ArrayList<>();
+                    locationsByName.put(name, list);
+                }
+                list.add(location);
+            }
+            // build combined locations
+            final List<Location> locations = new ArrayList<>();
+            for (final List<Location> list : locationsByName.values()) {
+                if (list.size() < 2) {
+                    locations.add(list.get(0));
+                    continue;
+                }
+                double latSum = 0d;
+                double lonSum = 0d;
+                int numCoordLocations = 0;
+                final Set<Product> combinedProducts = new HashSet<>();
+                Product maxProduct = null;
+                Location maxProductLocation = null;
+                for (final Location location : list) {
+                    final Point coord = location.coord;
+                    if (coord != null) {
+                        latSum += coord.getLatAsDouble();
+                        lonSum += coord.getLonAsDouble();
+                        numCoordLocations += 1;
+                    }
+                    final Set<Product> locationProducts = location.products;
+                    if (locationProducts != null) {
+                        for (final Product product : locationProducts) {
+                            if (maxProduct == null || Product.NATURAL_ORDER.compare(product, maxProduct) < 0) {
+                                maxProduct = product;
+                                maxProductLocation = location;
+                            }
+                            combinedProducts.add(product);
+                        }
+                        combinedProducts.addAll(locationProducts);
+                    }
+                }
+                final Location master = maxProductLocation == null ? list.get(0) : maxProductLocation;
+                final Location combinedLocation = new Location(
+                        master.type,
+                        master.id,
+                        master.identityId,
+                        master.displayId,
+                        numCoordLocations == 0 ? null : Point.fromDouble(latSum / numCoordLocations, lonSum / numCoordLocations),
+                        master.place,
+                        master.name,
+                        combinedProducts,
+                        master.language,
+                        master.additionalData);
+                locations.add(combinedLocation);
+            }
             final ArrayList<Result> results = new ArrayList<>();
             for (final Location location : locations) {
                 final KeyWordMatcher.SearchableItem searchableItem = KeyWordMatcher.createSearchableItem();
                 searchableItem.addIndexableString(location.name);
                 searchableItem.addIndexableString(location.place);
-                addToResults(Result.Source.NETWORK, location, results).setSearchableItem(searchableItem);
+                final Result added = addToResults(Result.Source.NETWORK, location, results);
+                added.setSearchableItem(searchableItem);
+                added.setDistance(location.coord == null ? 0 : GeoUtils.distanceBetween(location.coord, refPoint).distanceInMeters);
             }
+            results.sort((r1, r2) -> Float.compare(r1.distanceInMeters, r2.distanceInMeters));
             return results;
         } catch (final IOException ioe) {
             log.error("failed to query nearby stations", ioe);

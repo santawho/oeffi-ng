@@ -64,15 +64,32 @@
 
         </LinearLayout>
 
-        <de.schildbach.oeffi.util.LineView
-            android:id="@+id/location_dropdown_entry_products"
+        <LinearLayout
+            android:orientation="horizontal"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="right"
+            android:layout_height="match_parent"
             android:paddingLeft="40dp"
             android:paddingRight="20dp"
-            android:paddingTop="@dimen/text_padding_vertical_cram"
-            android:textSize="@dimen/font_size_tiny" />
+            android:paddingTop="@dimen/text_padding_vertical_cram" >
+
+            <TextView
+                android:id="@+id/location_dropdown_entry_distance"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textStyle="italic"
+                android:textSize="@dimen/font_size_tiny" />
+
+            <Space
+                android:layout_height="match_parent"
+                android:layout_width="0dp"
+                android:layout_weight="1" />
+
+            <de.schildbach.oeffi.util.LineView
+                android:id="@+id/location_dropdown_entry_products"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/font_size_tiny" />
+        </LinearLayout>
 
     </LinearLayout>
 </FrameLayout>

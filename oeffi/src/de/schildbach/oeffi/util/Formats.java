@@ -28,8 +28,8 @@ import de.schildbach.pte.dto.Line;
 import de.schildbach.pte.dto.Location;
 import de.schildbach.pte.dto.Position;
 import de.schildbach.pte.dto.PTDate;
-import de.schildbach.pte.dto.Stop;
 
+import java.text.DecimalFormatSymbols;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
@@ -262,8 +262,42 @@ public final class Formats {
 
     private static final String METER_SUFFIX = Constants.CHAR_HAIR_SPACE + "m";
     private static final String KILOMETER_SUFFIX = Constants.CHAR_HAIR_SPACE + "km";
+    private static final String ZEROES = "000000000";
 
     public static String formatDistance(final double meters, final boolean forceKilometers) {
+        if (forceKilometers)
+            return formatDistanceExact(meters, forceKilometers);
+        return formatDistanceEasyRead(meters);
+    }
+
+    public static String formatDistanceEasyRead(final double meters) {
+        final boolean isNegative = meters < 0.0d;
+        final int metersInt = (int) (isNegative ? -meters : meters);
+        final String prefix = isNegative ? "-" : "";
+        int exponent = 0;
+        int mantissa = metersInt;
+        while (mantissa >= 1000) {
+            mantissa = mantissa / 10;
+            exponent += 1;
+        }
+        while (mantissa >= 100) {
+            mantissa = (mantissa + 5) / 10;
+            exponent += 1;
+        }
+
+        if (exponent == 0)
+            return prefix + String.valueOf(metersInt) + METER_SUFFIX;
+
+        final String shortMantissa = String.valueOf(mantissa);
+        if (exponent < 2)
+            return prefix + shortMantissa.substring(0, 2) + ZEROES.substring(0, exponent) + METER_SUFFIX;
+        else if (exponent < 3)
+            return prefix + shortMantissa.substring(0, 1) + DecimalFormatSymbols.getInstance().getDecimalSeparator() + shortMantissa.substring(1, 2) + KILOMETER_SUFFIX;
+        else
+            return prefix + shortMantissa.substring(0, 2) + ZEROES.substring(0, exponent - 3) + KILOMETER_SUFFIX;
+    }
+
+    public static String formatDistanceExact(final double meters, final boolean forceKilometers) {
         final boolean isNegative = meters < 0.0d;
         final int metersInt = (int) (isNegative ? -meters : meters);
         final String prefix = isNegative ? "-" : "";

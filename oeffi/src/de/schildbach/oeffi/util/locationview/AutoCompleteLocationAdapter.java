@@ -25,6 +25,7 @@ import android.widget.BaseAdapter;
 import android.widget.Filter;
 import android.widget.Filterable;
 import android.widget.ImageButton;
+import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -34,6 +35,8 @@ import java.util.Set;
 
 import de.schildbach.oeffi.R;
 import de.schildbach.oeffi.network.NetworkProviderFactory;
+import de.schildbach.oeffi.util.Formats;
+import de.schildbach.oeffi.util.GeoUtils;
 import de.schildbach.oeffi.util.LineView;
 import de.schildbach.pte.dto.Line;
 import de.schildbach.pte.dto.Point;
@@ -107,7 +110,7 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
             row = (ViewGroup) aRow;
         } else {
             row = (ViewGroup) layoutInflater.inflate(R.layout.location_dropdown_entry, null);
-            if (position == 0 && !stationsOnly) {
+            if (position == 0 && !stationsOnly && nearbySearchRefPoint == null) {
                 filterStationButton = row.findViewById(R.id.location_view_filter_station);
                 filterAddressButton = row.findViewById(R.id.location_view_filter_address);
                 filterPoiButton = row.findViewById(R.id.location_view_filter_poi);
@@ -138,6 +141,16 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
                 break;
         }
         locationTextView.setTextColor(getActivity().getColor(colorId));
+
+        final TextView distanceView = row.findViewById(R.id.location_dropdown_entry_distance);
+        if (nearbySearchRefPoint != null && location.coord != null) {
+            distanceView.setVisibility(ViewGroup.VISIBLE);
+            distanceView.setText(Formats.formatDistance(GeoUtils.distanceBetween(
+                    location.coord, nearbySearchRefPoint).distanceInMeters,
+                    false));
+        } else {
+            distanceView.setVisibility(ViewGroup.GONE);
+        }
 
         final Set<Product> products = location.products;
         final LineView lineView = row.findViewById(R.id.location_dropdown_entry_products);
