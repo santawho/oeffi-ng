@@ -589,7 +589,7 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
 
     private void startAcquireLocation() {
         if (ContextCompat.checkSelfPermission(getContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             acquireLocation();
         } else if (locationPermissionAcquiryLauncher == null) {
             locationPermissionAcquiryLauncher = getActivity().getActivityResultRegistry().register(
@@ -600,17 +600,17 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
                         if (granted)
                             acquireLocation();
                     });
-            locationPermissionAcquiryLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION);
+            locationPermissionAcquiryLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION);
         }
     }
 
-    @RequiresPermission(allOf = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION})
+    @RequiresPermission(allOf = {Manifest.permission.ACCESS_COARSE_LOCATION})
     private void acquireLocation() {
         if (!locationHelper.isRunning()) {
             final Criteria criteria = new Criteria();
             criteria.setPowerRequirement(Criteria.POWER_MEDIUM);
             criteria.setAccuracy(Criteria.ACCURACY_COARSE);
-            locationHelper.startLocation(criteria, true, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
+            locationHelper.startLocation(criteria, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
         }
     }
 
@@ -642,13 +642,13 @@ public class LocationView extends LinearLayout implements LocationHelper.Callbac
     public void onLocation(final Point here) {
         if (isInNearbySearch) {
             autoCompleteLocationAdapter.startNearbySearch(here);
-            hint = null;
+            hint = res.getString(R.string.directions_location_view_requesting_nearby_stations);
             updateAppearance();
-            if (!textView.isPopupShowing()) {
-                textView.setAlwaysOpen(true);
-                textView.showDropDown();
+            textView.setAlwaysOpen(true);
+            if (!textView.isPopupShowing())
                 textView.requestFocus();
-            }
+            textView.forceUpdate();
+            textView.showDropDown();
         } else if (locationType == LocationType.COORD) {
             setLocation(LocationUtils.locationFromCoord(here));
         }

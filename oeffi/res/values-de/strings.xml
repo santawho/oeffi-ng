@@ -364,6 +364,7 @@
     <string name="directions_location_view_clear_description">löschen</string>
     <string name="directions_location_view_railonly_description">nur Bahnöfe</string>
     <string name="directions_location_view_mode_description">Typ wechseln</string>
+    <string name="directions_location_view_requesting_nearby_stations">Haltestellen in der Nähe …</string>
     <string name="directions_from">Von …</string>
     <string name="directions_via">Über …</string>
     <string name="directions_to">Nach …</string>

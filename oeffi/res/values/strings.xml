@@ -366,6 +366,7 @@
     <string name="directions_location_view_clear_description">clear</string>
     <string name="directions_location_view_railonly_description">train stations only</string>
     <string name="directions_location_view_mode_description">toggle type</string>
+    <string name="directions_location_view_requesting_nearby_stations">nearby stations …</string>
     <string name="directions_from">From …</string>
     <string name="directions_via">Via …</string>
     <string name="directions_to">To …</string>

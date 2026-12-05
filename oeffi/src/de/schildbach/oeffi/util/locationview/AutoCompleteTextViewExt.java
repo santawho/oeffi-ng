@@ -61,6 +61,11 @@ public class AutoCompleteTextViewExt extends AppCompatAutoCompleteTextView {
         super.showDropDown();
     }
 
+    public void forceUpdate() {
+        if (isPopupShowing())
+            setText(getText()); // trigger the adapter to re-filter
+    }
+
     @Override
     public boolean enoughToFilter() {
         return alwaysOpen || super.enoughToFilter();

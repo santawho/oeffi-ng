@@ -17,12 +17,15 @@
 
 package de.schildbach.oeffi.util.locationview;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.ProgressDialog;
+import android.content.pm.PackageManager;
 import android.location.Criteria;
 import android.os.Handler;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -86,7 +89,9 @@ public class AutoCompleteLocationsHandler {
         if (constraint == null)
             return;
 
-        final boolean isHereLocation = constraint.equals(HERE_LOCATION);
+        final boolean isHereLocation = constraint.equals(HERE_LOCATION)
+                && ContextCompat.checkSelfPermission(activity,
+                    Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
 
         if (locationView != null) {
             if (isHereLocation) {
@@ -141,7 +146,7 @@ public class AutoCompleteLocationsHandler {
                 final Criteria criteria = new Criteria();
                 criteria.setPowerRequirement(Criteria.POWER_MEDIUM);
                 criteria.setAccuracy(Criteria.ACCURACY_COARSE);
-                locationHelper.startLocation(criteria, true, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
+                locationHelper.startLocation(criteria, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
             } else {
                 final List<LocationSuggestionsCollector.Result> locations = LocationSuggestionsCollector.collectSuggestions(
                         constraint.toString(),

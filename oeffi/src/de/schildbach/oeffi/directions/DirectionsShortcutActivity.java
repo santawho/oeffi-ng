@@ -107,7 +107,7 @@ public class DirectionsShortcutActivity extends OeffiActivity implements Locatio
         final Criteria criteria = new Criteria();
         criteria.setPowerRequirement(Criteria.POWER_MEDIUM);
         criteria.setAccuracy(Criteria.ACCURACY_COARSE);
-        locationHelper.startLocation(criteria, false, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
+        locationHelper.startLocation(criteria, Constants.LOCATION_FOREGROUND_UPDATE_TIMEOUT_MS);
     }
 
     public void stopLocation() {

@@ -17,17 +17,23 @@
 
 package de.schildbach.oeffi.util;
 
+import static java.util.concurrent.TimeUnit.NANOSECONDS;
+
 import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.location.Criteria;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 
 import androidx.annotation.RequiresPermission;
+import androidx.core.content.ContextCompat;
 
+import de.schildbach.oeffi.Constants;
 import de.schildbach.pte.dto.Point;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +49,7 @@ public final class LocationHelper {
         void onLocationFail();
     }
 
+    private final Context context;
     private final LocationManager manager;
     private final Handler handler = new Handler();
     private LocationListener listener;
@@ -52,12 +59,18 @@ public final class LocationHelper {
     private static final Logger log = LoggerFactory.getLogger(LocationHelper.class);
 
     public LocationHelper(final Context context, final Callback callback) {
+        this.context = context;
         this.manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
         this.callback = callback;
     }
 
-    @RequiresPermission(allOf = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION})
-    public void startLocation(final Criteria criteria, final boolean includeLastKnown, final long timeout) {
+    @RequiresPermission(allOf = {Manifest.permission.ACCESS_COARSE_LOCATION})
+    public void startLocation(final Criteria criteria, final long timeout) {
+        startLocation(criteria, Constants.MINUTE_IN_MILLIS, timeout);
+    }
+
+    @RequiresPermission(allOf = {Manifest.permission.ACCESS_COARSE_LOCATION})
+    public void startLocation(final Criteria criteria, final long includeLastKnownIfYoungerThanMillis, final long timeout) {
         if (isRunning())
             throw new IllegalStateException();
 
@@ -75,25 +88,57 @@ public final class LocationHelper {
         } else if (provider != null) {
             callback.onLocationStart(provider);
 
-            if (includeLastKnown) {
-                final Location location = manager.getLastKnownLocation(provider);
+            final String gpsProvider = LocationManager.GPS_PROVIDER;
+            // also start GPS provider explicitly
+            final boolean useGPSproviderExplicitly = !gpsProvider.equals(provider)
+                    && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED;
+
+            if (includeLastKnownIfYoungerThanMillis > 0) {
+                final Location gpsLocation = useGPSproviderExplicitly ? manager.getLastKnownLocation(gpsProvider) : null;
+                final Location regularLocation = manager.getLastKnownLocation(provider);
+                final Location location;
+                if (gpsLocation == null)
+                    location = regularLocation;
+                else if (regularLocation == null)
+                    location = gpsLocation;
+                else if (gpsLocation.getElapsedRealtimeNanos() > regularLocation.getElapsedRealtimeNanos())
+                    location = gpsLocation;
+                else
+                    location = regularLocation;
+
                 if (location != null && (location.getLatitude() != 0 || location.getLongitude() != 0)) {
-                    log.info("LocationHelper returned last known {}", location);
-                    callback.onLocation(locationToPoint(location));
+                    final long ageNanos = SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos();
+                    if (NANOSECONDS.toMillis(ageNanos) > includeLastKnownIfYoungerThanMillis) {
+                        log.info("ignoring too old last known {}", location);
+                    } else {
+                        log.info("LocationHelper returned last known {}", location);
+                        callback.onLocation(locationToPoint(location));
+                    }
                 }
             }
 
             listener = new LocationListener() {
+                private boolean regularRunning = true;
+                private boolean gpsRunning = useGPSproviderExplicitly;
+
                 public void onLocationChanged(final Location location) {
                     // early remove listener, just to make sure no location updates pile up while callback is
                     // running
-                    manager.removeUpdates(this);
+                    // manager.removeUpdates(this);
 
-                    log.info("LocationHelper took {} ms, returned {}", System.currentTimeMillis() - startTime,
-                            location);
+                    log.info("LocationHelper took {} ms, returned {}", System.currentTimeMillis() - startTime, location);
+
+                    final String fromProvider = location.getProvider();
+                    if (fromProvider.equals(provider))
+                        regularRunning = false;
+                    else if (fromProvider.equals(gpsProvider))
+                        gpsRunning = false;
+
                     callback.onLocation(locationToPoint(location));
 
-                    stop(false);
+                    if (!regularRunning && !gpsRunning)
+                        stop(false);
                 }
 
                 public void onProviderDisabled(final String provider) {
@@ -107,6 +152,9 @@ public final class LocationHelper {
             };
 
             manager.requestLocationUpdates(provider, 100, 0, listener);
+
+            if (useGPSproviderExplicitly)
+                manager.requestLocationUpdates(gpsProvider, 100, 0, listener);
 
             if (timeout > 0) {
                 handler.postDelayed(() -> {
