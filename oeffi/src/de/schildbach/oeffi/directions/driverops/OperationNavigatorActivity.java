@@ -50,11 +50,13 @@ import de.schildbach.oeffi.directions.QueryTripRunnable;
 import de.schildbach.oeffi.directions.TripDetailsActivity;
 import de.schildbach.oeffi.directions.TripUtils;
 import de.schildbach.oeffi.directions.navigation.NavigationAlarmManager;
+import de.schildbach.oeffi.directions.navigation.NavigationNotification;
 import de.schildbach.oeffi.directions.navigation.NotificationSoundManager;
 import de.schildbach.oeffi.util.DialogBuilder;
 import de.schildbach.oeffi.util.LineView;
 import de.schildbach.oeffi.util.Formats;
 import de.schildbach.oeffi.util.Objects;
+import de.schildbach.oeffi.util.ResourceUtil;
 import de.schildbach.oeffi.util.Toast;
 import de.schildbach.oeffi.util.ToggleImageButton;
 import de.schildbach.pte.NetworkId;
@@ -151,6 +153,8 @@ public class OperationNavigatorActivity extends OperationDetailsActivity {
     private boolean isStartupComplete = false;
     private boolean stillCheckForOtherNavigations;
     private long autoScrollInhibitTimeMs;
+    private String speechLanguageCode;
+    private Context speechResourcesContext;
 
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
@@ -164,6 +168,11 @@ public class OperationNavigatorActivity extends OperationDetailsActivity {
         swipeRefreshForNextEvent.setEnabled(true);
 
         findViewById(R.id.navigation_next_event_container).setOnClickListener(v -> askStopNavigation());
+
+        speechResourcesContext = ResourceUtil.getLanguageContext(this,
+                prefs.getBoolean(NavigationNotification.PREFS_KEY_NOTIFICATIONS_SPEECH_LANGUAGE_AS_PROVIDER, false)
+                        ? tripRenderer.trip.from.language : null);
+        speechLanguageCode = speechResourcesContext.getString(R.string.locale);
 
         final Intent intent = getIntent();
         handleDeleteNotification(intent);
@@ -714,12 +723,12 @@ public class OperationNavigatorActivity extends OperationDetailsActivity {
             final boolean isEndOfJourney) {
         final String name = prevStop == null ? location.name :
                 Formats.fullLocationNameIfDifferentPlace(location, prevStop);
-        final StringBuilder sb = new StringBuilder(getString(
+        final StringBuilder sb = new StringBuilder(speechResourcesContext.getString(
                 atStop ? R.string.drivermode_announcement_this_stop : R.string.drivermode_announcement_next_stop,
                 NotificationSoundManager.makeSpeakableLocationName(name, location.language)));
         if (isEndOfJourney) {
             sb.append(" . ");
-            sb.append(getString(R.string.drivermode_announcement_journey_end));
+            sb.append(speechResourcesContext.getString(R.string.drivermode_announcement_journey_end));
         }
 
         final int gongSoundId = prefs.getBoolean("extras_drivermode_announcements_play_gong_enabled", true)
@@ -729,7 +738,7 @@ public class OperationNavigatorActivity extends OperationDetailsActivity {
                 gongSoundId,
                 null,
                 Collections.singletonList(sb.toString()),
-                null);
+                speechLanguageCode);
     }
 
     private boolean announceLineAndDirection(
@@ -768,8 +777,10 @@ public class OperationNavigatorActivity extends OperationDetailsActivity {
             prevChar = ch;
         }
         String speakableLineName = builder.toString();
-        if (mustPrefix)
-            speakableLineName = getString(R.string.drivermode_announcement_line_prefix, speakableLineName);
+        if (mustPrefix) {
+            speakableLineName = speechResourcesContext.getString(R.string.drivermode_announcement_line_prefix,
+                    speakableLineName);
+        }
 
         final Destination destination = lineDestination.destination;
         final Location location = destination == null ? null : destination.location;
@@ -784,16 +795,18 @@ public class OperationNavigatorActivity extends OperationDetailsActivity {
 
         final String message;
         if (locationName != null) {
-            message = getString(R.string.drivermode_announcement_line_and_direction, speakableLineName, locationName);
+            message = speechResourcesContext.getString(R.string.drivermode_announcement_line_and_direction,
+                    speakableLineName, locationName);
         } else {
-            message = getString(R.string.drivermode_announcement_line_without_direction, speakableLineName);
+            message = speechResourcesContext.getString(R.string.drivermode_announcement_line_without_direction,
+                    speakableLineName);
         }
         NotificationSoundManager.getInstance().playAlarmSoundAndVibration(
                 AudioAttributes.USAGE_MEDIA,
                 0,
                 null,
                 Collections.singletonList(message),
-                null);
+                speechLanguageCode);
         return true;
     }
 }
