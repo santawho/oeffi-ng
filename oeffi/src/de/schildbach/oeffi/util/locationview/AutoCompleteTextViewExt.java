@@ -19,6 +19,7 @@ package de.schildbach.oeffi.util.locationview;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.Build;
 import android.util.AttributeSet;
 
 import androidx.annotation.NonNull;
@@ -57,13 +58,28 @@ public class AutoCompleteTextViewExt extends AppCompatAutoCompleteTextView {
     @Override
     public void showDropDown() {
         if (!isPopupShowing())
-            setText(getText()); // trigger the adapter to re-filter
+            forceRefreshAutoCompleteResults();
         super.showDropDown();
     }
 
     public void forceUpdate() {
-        if (isPopupShowing())
-            setText(getText()); // trigger the adapter to re-filter
+        if (isPopupShowing()) {
+            forceRefreshAutoCompleteResults();
+        }
+    }
+
+    public void forceRefreshAutoCompleteResults() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // as of Android 10 ...
+            refreshAutoCompleteResults();
+            return;
+        }
+
+        // work-around
+        final int selectionStart = getSelectionStart();
+        final int selectionEnd = getSelectionEnd();
+        setText(getText());
+        setSelection(selectionStart, selectionEnd);
     }
 
     @Override
