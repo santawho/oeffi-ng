@@ -17,16 +17,19 @@
 
 package de.schildbach.oeffi.util;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class KeyWordMatcher {
-    private static final Pattern queryNoWordChars = Pattern.compile("[^\\sa-z0-9=.]+");
-    private static final Pattern keywordNoWordChars = Pattern.compile("[^\\sa-z0-9=]+");
-    private static final Pattern patternSpaces = Pattern.compile("\\s+");
+    private static final Pattern queryNoWordChars = Pattern.compile("[^-a-z0-9=.]+");
+    private static final Pattern keywordNoWordChars = Pattern.compile("[^-a-z0-9=]+");
+    private static final Pattern wordNoiseChars = Pattern.compile("[-'/()]+");
+    private static final Logger log = LoggerFactory.getLogger(KeyWordMatcher.class);
 
     public static class SearchableItem {
         private SearchableItem() {}
@@ -57,8 +60,8 @@ public final class KeyWordMatcher {
             this.type = type;
             this.queryPatterns = new ArrayList<>();
             if (query != null && !query.isEmpty()) {
-                final String patternWordsBySpaces = queryNoWordChars.matcher(toLowerCaseAscii(query)).replaceAll(" ");
-                for (String patternWord : patternSpaces.split(patternWordsBySpaces)) {
+                final String[] words = queryNoWordChars.split(cleanText(query));
+                for (String patternWord : words) {
                     if (patternWord.isEmpty())
                         continue;
                     if (patternWord.startsWith("."))
@@ -106,8 +109,7 @@ public final class KeyWordMatcher {
     private static void addKeyWordsFromText(final String text, final List<String> keyWords) {
         if (text == null || text.isEmpty())
             return;
-        final String wordsBySpaces = keywordNoWordChars.matcher(toLowerCaseAscii(text)).replaceAll(" ");
-        final String[] words = patternSpaces.split(wordsBySpaces);
+        final String[] words = keywordNoWordChars.split(cleanText(text));
         for (final String word : words) {
             if (!word.isEmpty())
                 keyWords.add(word);
@@ -117,7 +119,13 @@ public final class KeyWordMatcher {
     private static void addStringAsKeyword(final String string, final List<String> keyWords) {
         if (string == null || string.isEmpty())
             return;
-        keyWords.add(toLowerCaseAscii(string));
+        keyWords.add(cleanText(string.replace(' ', '-')));
+    }
+
+    private static String cleanText(final String text) {
+        if (text == null)
+            return null;
+        return wordNoiseChars.matcher(toLowerCaseAscii(text)).replaceAll("");
     }
 
     private static String toLowerCaseAscii(final String text) {
