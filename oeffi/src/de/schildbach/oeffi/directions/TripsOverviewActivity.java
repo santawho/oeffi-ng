@@ -94,6 +94,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static java.util.Objects.requireNonNull;
 
 public class TripsOverviewActivity extends OeffiActivity {
+    public static final int MAX_TRIES_ON_SESSION_EXPIRED = 5;
     private static final int DETAILS_NEW_NAVIGATION = 4711;
     private static final long INHIBIT_DATA_REQUESTS_AFTER_ERROR_MS = 10000;
 
@@ -736,7 +737,14 @@ public class TripsOverviewActivity extends OeffiActivity {
                     });
                     return true;
                 } catch (final SessionExpiredException | NotFoundException x) {
-                    runOnUiThread(() -> new Toast(TripsOverviewActivity.this).longToast(R.string.toast_session_expired));
+                    if (tries < MAX_TRIES_ON_SESSION_EXPIRED) {
+                        try { TimeUnit.MILLISECONDS.sleep(100L * tries); } catch (InterruptedException ix) {}
+                        continue;
+                    } else {
+                        runOnUiThread(() -> new Toast(TripsOverviewActivity.this)
+                                .longToast(R.string.toast_session_expired));
+                        break;
+                    }
                 } catch (final InvalidDataException x) {
                     runOnUiThread(() -> new Toast(TripsOverviewActivity.this).longToast(R.string.toast_invalid_data,
                             x.getMessage()));
