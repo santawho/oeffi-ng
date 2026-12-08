@@ -742,7 +742,7 @@ public class TripsOverviewActivity extends OeffiActivity {
                         continue;
                     } else {
                         runOnUiThread(() -> new Toast(TripsOverviewActivity.this)
-                                .longToast(R.string.toast_session_expired));
+                                .toast(R.string.toast_session_expired));
                         break;
                     }
                 } catch (final InvalidDataException x) {
