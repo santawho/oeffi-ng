@@ -833,7 +833,6 @@ public class TripRenderer {
         final PTDate beginTime = departureStop.getDepartureTime();
         final PTDate plannedBeginTime = departureStop.plannedDepartureTime;
         final PTDate endTime = arrivalStop.getArrivalTime();
-        final boolean delayMissing = arrivalStop.isPredictedArrivalTimeMissing;
         final PTDate plannedEndTime = arrivalStop.plannedArrivalTime;
         if (now.before(beginTime)) {
             // leg is in the future
@@ -858,7 +857,7 @@ public class TripRenderer {
         // leg is now
         setNextEventType(true, false);
         setPrevEventLatestTime(beginTime, plannedBeginTime);
-        final boolean eventIsNow = setNextEventTimeLeft(now, endTime, delayMissing, plannedEndTime, 0);
+        final boolean eventIsNow = setNextEventTimeLeft(now, endTime, plannedEndTime, 0);
         final String targetName = Formats.fullLocationNameIfDifferentPlace(arrivalStop.location, departureStop.location);
         setNextEventTarget(targetName);
         final Trip.Public nextPublicLeg = (nextLegC != null) ? nextLegC.publicLeg : null;
@@ -927,7 +926,6 @@ public class TripRenderer {
         final PTDate beginTime = transferFrom != null ? transferFrom.getArrivalTime() : leg == null ? null : leg.departureTime;
         final PTDate plannedBeginTime = transferFrom != null ? transferFrom.plannedArrivalTime : leg == null ? null : leg.departureTime;
         final PTDate endTime = transferTo != null ? transferTo.getDepartureTime() : leg == null ? null : leg.arrivalTime;
-        final boolean delayMissing = transferTo != null && transferTo.isPredictedDepartureTimeMissing;
         final PTDate plannedEndTime = transferTo != null ? transferTo.plannedDepartureTime : leg == null ? null : leg.arrivalTime;
         if (transferFrom != null && beginTime != null && now.before(beginTime)) {
             // leg is in the future
@@ -941,7 +939,7 @@ public class TripRenderer {
         setNextEventType(false, isInitialIndividual);
         if (transferFrom != null)
             setPrevEventLatestTime(beginTime, plannedBeginTime);
-        final boolean eventIsNow = setNextEventTimeLeft(now, endTime, delayMissing, transferTo != null ? plannedEndTime : null, leg != null ? leg.min : 0);
+        final boolean eventIsNow = setNextEventTimeLeft(now, endTime, transferTo != null ? plannedEndTime : null, leg != null ? leg.min : 0);
         final Location targetLocation = transferTo != null ? transferTo.location : leg != null ? leg.arrival : null;
         final String targetName = (targetLocation == null) ? null
                 : (leg != null && leg.type == Trip.Individual.Type.WALK)
@@ -1032,7 +1030,6 @@ public class TripRenderer {
     private boolean setNextEventTimeLeft(
             final Date now,
             final PTDate endTime,
-            final boolean delayMissing,
             final PTDate plannedEndTime,
             final int walkMins) {
         boolean retValue = false;
@@ -1090,9 +1087,6 @@ public class TripRenderer {
             valueStr = "" + value;
         if (isNegative)
             valueStr = "-" + valueStr;
-
-        if (explainStr == null && delayMissing)
-            explainStr = Application.getInstance().getString(R.string.trip_details_delay_missing);
 
         nextEventTimeLeftValue = valueStr;
         nextEventTimeLeftUnit = unit;

@@ -2548,7 +2548,6 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
         final PTDate simulatedTime;
         final boolean isTimeDeparture;
         final Long providedDelay;
-        final boolean providedDelayMissing;
         final Long simulatedDelay;
         final boolean isCancelled;
         final boolean isPositionPredicted;
@@ -2593,7 +2592,6 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
             isTimePredicted = !preferPlanTime && stop.isDepartureTimePredicted();
             providedTime = stop.getDepartureTime(preferPlanTime);
             providedDelay = stop.getDepartureDelay();
-            providedDelayMissing = stop.isPredictedDepartureTimeMissing;
             if (simulatedStop != null) {
                 simulatedTime = simulatedStop.getDepartureTime();
                 simulatedDelay = simulatedStop.getDepartureDelay();
@@ -2620,7 +2618,6 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
             isTimePredicted = !preferPlanTime && stop.isArrivalTimePredicted();
             providedTime = stop.getArrivalTime(preferPlanTime);
             providedDelay = stop.getArrivalDelay();
-            providedDelayMissing = stop.isPredictedArrivalTimeMissing;
             if (simulatedStop != null) {
                 simulatedTime = simulatedStop.getArrivalTime();
                 simulatedDelay = simulatedStop.getArrivalDelay();
@@ -2847,10 +2844,6 @@ public class TripDetailsActivity extends OeffiActivity implements LocationListen
                 stopDelayProvidedView.setText(getString(R.string.trip_details_delay_format, delayMins));
                 ViewUtils.setTypeFace(stopDelayProvidedView, Typeface.ITALIC);
             }
-        } else if (providedDelayMissing) {
-            collapseColumns.collapseDelayColumn = false;
-            stopDelayProvidedView.setText(getString(R.string.trip_details_delay_missing));
-            ViewUtils.setTypeFace(stopDelayProvidedView, Typeface.NORMAL);
         }
 
         if (isShowSimulatedLine && simulatedDelay != null) {

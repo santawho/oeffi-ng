@@ -420,7 +420,6 @@ public class StationViewHolder extends RecyclerViewNG.HorizontalSwipeHolder {
                             final PTDate predictedTime = departure.predictedTime;
                             final PTDate plannedTime = departure.plannedTime;
                             final boolean isPredicted = predictedTime != null;
-                            final boolean isPredictedTimeMissing = departure.isPredictedTimeMissing;
                             if (isPredicted)
                                 time = predictedTime.getTime();
                             else if (plannedTime != null)
@@ -449,10 +448,6 @@ public class StationViewHolder extends RecyclerViewNG.HorizontalSwipeHolder {
                                         isStale ? colorLessSignificant
                                         : isGhosted ? colorSignificant
                                         : colorHighlighted);
-                            } else if (isPredictedTimeMissing) {
-                                delayView.setText(context.getString(R.string.departures_delay_missing));
-                                ViewUtils.setTypeFace(delayView, Typeface.BOLD);
-                                delayView.setTextColor(colorHighlighted);
                             } else {
                                 delayView.setText(null);
                             }

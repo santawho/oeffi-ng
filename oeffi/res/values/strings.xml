@@ -316,7 +316,6 @@
     <string name="departures_progress">Loading departures / arrivals …</string>
     <string name="departures_list_empty">No departures / arrivals</string>
     <string name="departures_delay_format" translatable="false">(%1$+d)</string>
-    <string name="departures_delay_missing" translatable="false">\u2020</string> <!-- dagger (cross of death) -->
 
     <!-- station details options -->
     <string name="departures_options_add_favorite_title">Add favorite</string>
@@ -502,7 +501,6 @@
     <string name="trip_details_check_out">check-out taking &lt;b>%1$d minutes&lt;/b></string>
     <string name="trip_details_transfer">&lt;b>%1$d minutes&lt;/b> %2$stransfer to %3$s</string>
     <string name="trip_details_delay_format" translatable="false">(%1$+d)</string>
-    <string name="trip_details_delay_missing" translatable="false">\u2020</string> <!-- dagger (cross of death) -->
     <string name="trip_details_time_marker_departure" translatable="false">°</string>
     <string name="trip_details_time_marker_arrival" translatable="false"></string>
     <string name="trip_details_realtime">

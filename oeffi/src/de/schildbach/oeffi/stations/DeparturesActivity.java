@@ -1545,7 +1545,6 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             final PTDate predictedTime = departure.predictedTime;
             final PTDate plannedTime = departure.plannedTime;
             final boolean isCancelled = departure.cancelled;
-            final boolean isPredictedTimeMissing = departure.isPredictedTimeMissing;
 
             // time rel
             ViewUtils.setTypeFace(timeRelView, isPredicted ? Typeface.ITALIC : Typeface.NORMAL);
@@ -1563,9 +1562,6 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                 final long delayMins = delay / Constants.MINUTE_IN_MILLIS;
                 delayView.setText(delayMins == 0 ? null : getString(R.string.departures_delay_format, delayMins));
                 ViewUtils.setTypeFace(delayView, Typeface.ITALIC);
-            } else if (isPredictedTimeMissing) {
-                delayView.setText(getString(R.string.departures_delay_missing));
-                ViewUtils.setTypeFace(delayView, Typeface.BOLD);
             } else {
                 delayView.setText(null);
                 ViewUtils.setTypeFace(delayView, Typeface.NORMAL);
