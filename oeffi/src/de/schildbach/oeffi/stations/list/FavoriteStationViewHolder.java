@@ -23,15 +23,20 @@ import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.Set;
+
 import de.schildbach.oeffi.R;
 import de.schildbach.oeffi.network.NetworkResources;
 import de.schildbach.oeffi.stations.FavoriteStationsActivity;
 import de.schildbach.oeffi.stations.FavoriteStationsProvider;
 import de.schildbach.oeffi.stations.StationContextMenu;
+import de.schildbach.oeffi.util.LineView;
 import de.schildbach.oeffi.util.RecyclerViewNG;
 import de.schildbach.pte.NetworkId;
 import de.schildbach.pte.dto.Location;
 import de.schildbach.pte.dto.LocationType;
+import de.schildbach.pte.dto.Product;
 
 public class FavoriteStationViewHolder extends RecyclerViewNG.HorizontalSwipeHolder {
     private final FavoriteStationsActivity context;
@@ -41,6 +46,7 @@ public class FavoriteStationViewHolder extends RecyclerViewNG.HorizontalSwipeHol
     private final TextView networkView;
     private final TextView placeView;
     private final TextView nameView;
+    private final LineView productsView;
     private final ImageButton contextButton;
     private StationContextMenu contextMenu;
     private NetworkId network;
@@ -59,6 +65,7 @@ public class FavoriteStationViewHolder extends RecyclerViewNG.HorizontalSwipeHol
         placeView = itemView.findViewById(R.id.favorites_list_entry_place);
         nameView = itemView.findViewById(R.id.favorites_list_entry_name);
         nicknameView = itemView.findViewById(R.id.favorites_list_entry_nickname);
+        productsView = itemView.findViewById(R.id.favorites_list_entry_products);
         contextButton = itemView.findViewById(R.id.favorites_list_entry_context_button);
     }
 
@@ -96,6 +103,14 @@ public class FavoriteStationViewHolder extends RecyclerViewNG.HorizontalSwipeHol
 
         placeView.setText(station.place);
         nameView.setText(station.name);
+
+        final Set<Product> products = station.products;
+        if (products == null || products.isEmpty()) {
+            productsView.setVisibility(View.GONE);
+        } else {
+            productsView.setVisibility(View.VISIBLE);
+            productsView.setProducts(products, network);
+        }
 
         if (nickname != null) {
             nicknameView.setVisibility(View.VISIBLE);

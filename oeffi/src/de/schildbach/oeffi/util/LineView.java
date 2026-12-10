@@ -102,6 +102,18 @@ public class LineView extends AppTextView {
         update();
     }
 
+    public void setProducts(final Collection<Product> products, final NetworkId networkId) {
+        if (products == null || products.isEmpty()) {
+            setLines(null);
+        } else {
+            final ArrayList<Line> productLines = new ArrayList<>();
+            final NetworkProvider networkProvider = NetworkProviderFactory.provider(networkId);
+            for (final Product product : Product.sortNaturally(products))
+                productLines.add(NetworkProvider.productLine(networkProvider, product));
+            setLines(productLines);
+        }
+    }
+
     public void setGhosted(final boolean ghosted) {
         this.ghosted = ghosted;
         update();

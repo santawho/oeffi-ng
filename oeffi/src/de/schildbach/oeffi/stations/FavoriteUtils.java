@@ -25,6 +25,7 @@ import android.provider.BaseColumns;
 
 import de.schildbach.pte.NetworkId;
 import de.schildbach.pte.dto.Location;
+import de.schildbach.pte.dto.Product;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -52,6 +53,7 @@ public class FavoriteUtils {
         values.put(FavoriteStationsProvider.KEY_STATION_TYPE, station.type.name());
         values.put(FavoriteStationsProvider.KEY_STATION_PLACE, station.place);
         values.put(FavoriteStationsProvider.KEY_STATION_NAME, station.name);
+        values.put(FavoriteStationsProvider.KEY_STATION_PRODUCTS, Product.toCodesString(station.products));
         // nickname: do not set, save as null !!
         values.put(FavoriteStationsProvider.KEY_STATION_LAT, station.hasCoord() ? station.getLatAs1E6() : 0);
         values.put(FavoriteStationsProvider.KEY_STATION_LON, station.hasCoord() ? station.getLonAs1E6() : 0);

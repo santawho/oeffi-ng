@@ -58,6 +58,7 @@ import de.schildbach.oeffi.util.GeoUtils;
 import de.schildbach.oeffi.util.LocationHelper;
 import de.schildbach.oeffi.util.Objects;
 import de.schildbach.pte.NetworkId;
+import de.schildbach.pte.dto.Product;
 import de.schildbach.pte.exception.RateLimitException;
 import de.schildbach.pte.provider.NetworkProvider;
 import de.schildbach.pte.dto.Departure;
@@ -80,6 +81,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -328,6 +330,7 @@ public class NearestFavoriteStationWidgetService extends JobService {
                     final int stationLatCol = favCursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_LAT);
                     final int stationLonCol = favCursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_LON);
                     final int stationNickNameCol = favCursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_NICKNAME);
+                    final int stationProductsC = favCursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_PRODUCTS);
 
                     while (favCursor.moveToNext()) {
                         final LocationType stationType = LocationType.valueOf(favCursor.getString(stationTypeCol));
@@ -338,6 +341,7 @@ public class NearestFavoriteStationWidgetService extends JobService {
                         final String stationPlace = favCursor.getString(stationPlaceCol);
                         final String stationName = favCursor.getString(stationNameCol);
                         final String stationNickName = favCursor.getString(stationNickNameCol);
+                        final Set<Product> products = Product.fromCodes(favCursor.getString(stationProductsC));
                         final int lat = favCursor.getInt(stationLatCol);
                         final int lon = favCursor.getInt(stationLonCol);
                         final Point stationPoint = (lat == 0 && lon == 0) ? null : Point.from1E6(lat, lon);
@@ -350,6 +354,7 @@ public class NearestFavoriteStationWidgetService extends JobService {
                                     networkId,
                                     stationId, stationType, stationPlace, stationName,
                                     stationNickName,
+                                    products,
                                     stationPoint,
                                     stationPoint == null ? 99999999.9f : GeoUtils.distanceBetween(
                                             LocationHelper.locationToPoint(androidLocation),
@@ -556,12 +561,14 @@ public class NearestFavoriteStationWidgetService extends JobService {
                 final NetworkId networkId, final String id, final LocationType type,
                 final String place, final String name,
                 final String nickName,
+                final Set<Product> products,
                 final Point coord, final float distance) {
             this.networkId = networkId;
-            this.location = new de.schildbach.pte.dto.Location(type, id, coord, place, name);
+            this.location = new de.schildbach.pte.dto.Location(type, id, coord, place, name, products);
             this.nickLocation = new de.schildbach.pte.dto.Location(type, id, coord,
                     nickName != null ? null : place,
-                    nickName != null ? nickName : name);
+                    nickName != null ? nickName : name,
+                    products);
             this.distance = distance;
         }
 

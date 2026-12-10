@@ -1105,11 +1105,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                     productLineView.setVisibility(View.GONE);
                 } else {
                     productLineView.setVisibility(View.VISIBLE);
-                    final List<Line> productLines = new ArrayList<>();
-                    final NetworkProvider networkProvider = NetworkProviderFactory.provider(selectedNetwork);
-                    for (final Product product : products)
-                        productLines.add(NetworkProvider.productLine(networkProvider, product));
-                    productLineView.setLines(productLines);
+                    productLineView.setProducts(products, selectedNetwork);
                 }
 
                 return view;

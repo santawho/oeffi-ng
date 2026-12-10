@@ -32,10 +32,12 @@ import de.schildbach.pte.NetworkId;
 import de.schildbach.pte.dto.Location;
 import de.schildbach.pte.dto.LocationType;
 import de.schildbach.pte.dto.Point;
+import de.schildbach.pte.dto.Product;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 public class FavoriteStationsProvider extends ContentProvider {
     private static final String DATABASE_TABLE = "favorites";
@@ -54,6 +56,7 @@ public class FavoriteStationsProvider extends ContentProvider {
     public static final String KEY_STATION_LAT = "station_lat";
     public static final String KEY_STATION_LON = "station_lon";
     public static final String KEY_STATION_NICKNAME = "station_nickname";
+    public static final String KEY_STATION_PRODUCTS = "station_products";
 
     public static final int TYPE_FAVORITE = 1;
     public static final int TYPE_IGNORE = 2;
@@ -150,9 +153,17 @@ public class FavoriteStationsProvider extends ContentProvider {
         private final Location raw;
         private final Location nick;
 
-        private LocationRepresentations(final LocationType type, final String id, final Point coord, final String place, final String name, final String nickName) {
-            raw = new Location(type, id, coord, place, name);
-            nick = nickName == null ? null : new Location(type, id, coord, null, nickName);
+        private LocationRepresentations(
+                final LocationType type,
+                final String id,
+                final Point coord,
+                final String place,
+                final String name,
+                final String nickName,
+                final String productsString) {
+            final Set<Product> products = Product.fromCodes(productsString);
+            raw = new Location(type, id, coord, place, name, products);
+            nick = nickName == null ? null : new Location(type, id, coord, null, nickName, products);
         }
 
         public Location getRaw() {
@@ -172,6 +183,7 @@ public class FavoriteStationsProvider extends ContentProvider {
         final int latIndex = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_LAT);
         final int lonIndex = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_LON);
         final int nickNameIndex = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_NICKNAME);
+        final int productsIndex = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_PRODUCTS);
         final int lat = cursor.getInt(latIndex);
         final int lon = cursor.getInt(lonIndex);
         final Point coord = (lat == 0 && lon == 0) ? null : Point.from1E6(lat, lon);
@@ -181,7 +193,8 @@ public class FavoriteStationsProvider extends ContentProvider {
                 coord,
                 cursor.getString(placeIndex),
                 cursor.getString(nameIndex),
-                cursor.getString(nickNameIndex));
+                cursor.getString(nickNameIndex),
+                cursor.getString(productsIndex));
     }
 
     public static Integer favState(final ContentResolver contentResolver, final NetworkId network,
@@ -287,7 +300,7 @@ public class FavoriteStationsProvider extends ContentProvider {
 
     private static class Helper extends SQLiteOpenHelper {
         private static final String DATABASE_NAME = "station_favorites";
-        private static final int DATABASE_VERSION = 7;
+        private static final int DATABASE_VERSION = 8;
 
         private static final String DATABASE_CREATE = "CREATE TABLE " + DATABASE_TABLE + " (" //
                 + KEY_ROWID + " INTEGER PRIMARY KEY AUTOINCREMENT, " //
@@ -300,8 +313,9 @@ public class FavoriteStationsProvider extends ContentProvider {
                 + KEY_STATION_LAT + " INT NOT NULL DEFAULT 0, " //
                 + KEY_STATION_LON + " INT NOT NULL DEFAULT 0, " //
                 + KEY_STATION_NICKNAME + " TEXT, " //
+                + KEY_STATION_PRODUCTS + " TEXT, " //
                 + "UNIQUE (" + KEY_STATION_NETWORK + "," + KEY_STATION_ID + "));";
-        private static final String DATABASE_COLUMN_LIST = KEY_ROWID + "," + KEY_TYPE + "," + KEY_STATION_NETWORK + ","
+        private static final String DATABASE_COLUMN_LIST_V4 = KEY_ROWID + "," + KEY_TYPE + "," + KEY_STATION_NETWORK + ","
                 + KEY_STATION_ID + "," + KEY_STATION_TYPE + "," + KEY_STATION_PLACE + "," + KEY_STATION_NAME + ","
                 + KEY_STATION_LAT + "," + KEY_STATION_LON;
 
@@ -343,7 +357,7 @@ public class FavoriteStationsProvider extends ContentProvider {
                 final String DATABASE_TABLE_OLD = DATABASE_TABLE + "_old";
                 db.execSQL("ALTER TABLE " + DATABASE_TABLE + " RENAME TO " + DATABASE_TABLE_OLD);
                 db.execSQL(DATABASE_CREATE);
-                db.execSQL("INSERT INTO " + DATABASE_TABLE + " SELECT " + DATABASE_COLUMN_LIST + " FROM "
+                db.execSQL("INSERT INTO " + DATABASE_TABLE + " SELECT " + DATABASE_COLUMN_LIST_V4 + " FROM "
                         + DATABASE_TABLE_OLD);
                 db.execSQL("DROP TABLE " + DATABASE_TABLE_OLD);
             } else if (oldVersion == 5) {
@@ -352,6 +366,9 @@ public class FavoriteStationsProvider extends ContentProvider {
             } else if (oldVersion == 6) {
                 db.execSQL(
                         "ALTER TABLE " + DATABASE_TABLE + " ADD COLUMN " + KEY_STATION_NICKNAME + " TEXT");
+            } else if (oldVersion == 7) {
+                db.execSQL(
+                        "ALTER TABLE " + DATABASE_TABLE + " ADD COLUMN " + KEY_STATION_PRODUCTS + " TEXT");
             } else {
                 throw new UnsupportedOperationException("old=" + oldVersion);
             }

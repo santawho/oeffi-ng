@@ -158,11 +158,7 @@ public class AutoCompleteLocationAdapter extends BaseAdapter implements Filterab
             lineView.setVisibility(View.GONE);
         } else {
             lineView.setVisibility(View.VISIBLE);
-            final ArrayList<Line> productLines = new ArrayList<>();
-            final NetworkProvider networkProvider = NetworkProviderFactory.provider(network);
-            for (final Product product : Product.sortNaturally(products))
-                productLines.add(NetworkProvider.productLine(networkProvider, product));
-            lineView.setLines(productLines);
+            lineView.setProducts(products, network);
         }
 
         return row;

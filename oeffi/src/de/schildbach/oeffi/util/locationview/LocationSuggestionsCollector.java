@@ -175,6 +175,7 @@ public class LocationSuggestionsCollector {
         final int placeC = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_PLACE);
         final int nameC = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_NAME);
         final int nickNameC = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_NICKNAME);
+        final int productsC = cursor.getColumnIndexOrThrow(FavoriteStationsProvider.KEY_STATION_PRODUCTS);
 
         final String lowerCaseConstraint = constraint.toLowerCase(Constants.DEFAULT_LOCALE);
 
@@ -182,6 +183,7 @@ public class LocationSuggestionsCollector {
             final String name = cursor.getString(nameC);
             final String place = cursor.getString(placeC);
             final String nickName = cursor.getString(nickNameC);
+            final Set<Product> products = Product.fromCodes(cursor.getString(productsC));
             if (namePartMatches(name, lowerCaseConstraint)
                     || namePartMatches(place, lowerCaseConstraint)
                     || namePartMatches(nickName, lowerCaseConstraint)) {
@@ -192,9 +194,9 @@ public class LocationSuggestionsCollector {
                 final Point coord = lat != 0 || lon != 0 ? Point.from1E6(lat, lon) : null;
                 final Location location;
                 if (nickName != null)
-                    location = new Location(type, id, coord, null, "★ " + nickName);
+                    location = new Location(type, id, coord, null, "★ " + nickName, products);
                 else
-                    location = new Location(type, id, coord, place, name);
+                    location = new Location(type, id, coord, place, name, products);
                 addToResults(Result.Source.FAVORITE, location, results);
             }
         }

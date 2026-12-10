@@ -9,10 +9,10 @@
     android:foreground="?android:attr/selectableItemBackground">
 
     <LinearLayout
+        android:orientation="vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
-        android:orientation="vertical"
         android:paddingBottom="@dimen/text_padding_vertical_verylax"
         android:paddingLeft="@dimen/text_padding_horizontal_verylax"
         android:paddingRight="@dimen/text_padding_horizontal_verylax"
@@ -44,6 +44,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/text_padding_vertical_cram"
             android:textStyle="bold" />
+
+        <de.schildbach.oeffi.util.LineView
+            android:id="@+id/favorites_list_entry_products"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:textSize="@dimen/font_size_tiny" />
     </LinearLayout>
 
     <ImageButton
