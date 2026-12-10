@@ -92,7 +92,8 @@
                                 android:paddingVertical="@dimen/text_padding_vertical_verylax"
                                 android:paddingHorizontal="@dimen/text_padding_horizontal"
                                 android:spinnerMode="dropdown"
-                                android:background="@drawable/spinner_dropdown_background" />
+                                android:background="@drawable/spinner_dropdown_background"
+                                android:backgroundTint="@color/fg_significant"/>
 
     <!--                        <LinearLayout-->
     <!--                            android:layout_width="match_parent"-->
