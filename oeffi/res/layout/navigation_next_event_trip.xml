@@ -369,7 +369,7 @@
                             android:layout_height="wrap_content"
                             android:paddingStart="@dimen/text_padding_horizontal_lax"
                             android:tint="@color/fg_significant"
-                            android:src="@drawable/ic_clock_black_24dp" />
+                            android:src="@drawable/ic_clock_alarm_black_24dp" />
                         <TextView
                             android:id="@+id/navigation_next_event_alarm_details_time"
                             android:layout_width="wrap_content"
