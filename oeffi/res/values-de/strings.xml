@@ -22,6 +22,10 @@
     <string name="disclaimer_responsibility_2line">alle Angaben\nohne Gewähr</string>
     <string name="navigation_drawer_message">Ich entwickle Öffi mit Liebe in meiner Freizeit. Es ist kostenlos und werbefrei. Wenn du Öffi unterstützen willst, dann bewerte es doch mit 5 Sternen und empfiehl\'s deinen Freunden!</string>
 
+    <!-- time and date picker -->
+    <string name="timeanddatepicker_date">Datum</string>
+    <string name="timeanddatepicker_now">Jetzt</string>
+
     <!-- action bar -->
     <string name="action_bar_navigator_description">Navigation</string>
     <string name="action_bar_back_description">Zurück</string>
@@ -311,6 +315,7 @@
     <string name="departures_action_explore_nearby_title">Abfahrten in der Nähe</string>
     <string name="departures_action_favorite_title">Favorit</string>
     <string name="departures_action_show_arrivals_title">Abfahrten oder Ankünfte anzeigen</string>
+    <string name="departures_action_set_time_title">Zeit einstellen</string>
     <string name="departures_action_cancelled_title">Entferne ausfallende Abfahrten</string>
     <string name="departures_action_order_by_schedule_title">Nach geplanter Zeit sortieren</string>
     <string name="departures_progress">Lade Abfahrts- bzw. Ankunftzeiten…</string>

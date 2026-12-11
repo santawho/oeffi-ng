@@ -18,9 +18,7 @@
 package de.schildbach.oeffi.directions;
 
 import android.animation.LayoutTransition;
-import android.app.DatePickerDialog;
 import android.app.PendingIntent;
-import android.app.TimePickerDialog;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -33,12 +31,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Process;
-import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.MenuItem;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnLongClickListener;
 import android.view.ViewGroup;
@@ -46,8 +42,6 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.DatePicker;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 
@@ -55,7 +49,6 @@ import de.schildbach.oeffi.util.HtmlUtils;
 import de.schildbach.oeffi.util.MapPopupMenu;
 import de.schildbach.oeffi.util.PopupMenu;
 import android.widget.TextView;
-import android.widget.TimePicker;
 
 import androidx.annotation.NonNull;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
@@ -77,6 +70,7 @@ import de.schildbach.oeffi.mapview.OeffiMapView;
 import de.schildbach.oeffi.preference.DirectionsParamsFragment;
 import de.schildbach.oeffi.preference.PreferenceActivity;
 import de.schildbach.oeffi.util.ResourceUtil;
+import de.schildbach.oeffi.util.TimeAndDatePicker;
 import de.schildbach.oeffi.util.TimeSpec;
 import de.schildbach.oeffi.util.TimeSpec.DepArr;
 import de.schildbach.oeffi.directions.list.QueryHistoryAdapter;
@@ -125,10 +119,8 @@ import javax.net.ssl.SSLException;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collection;
 import java.util.Date;
-import java.util.GregorianCalendar;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -1231,99 +1223,20 @@ public class DirectionsActivity extends OeffiMainActivity implements
     }
 
     private void dateClicked() {
-        final Calendar calendar = getTimePickerCalendar();
-        final int year = calendar.get(Calendar.YEAR);
-        final int month = calendar.get(Calendar.MONTH);
-        final int day = calendar.get(Calendar.DAY_OF_MONTH);
-
-        new DatePickerDialog(DirectionsActivity.this, 0, (view, year1, month1, day1) -> {
-            calendar.set(Calendar.YEAR, year1);
-            calendar.set(Calendar.MONTH, month1);
-            calendar.set(Calendar.DAY_OF_MONTH, day1);
-            timeSpec = new TimeSpec.Absolute(timeSpec.depArr, calendar.getTimeInMillis());
-            timeIsToday = false;
-            updateGUI();
-            timeClicked();
-        }, year, month, day) {
-            @Override
-            public void onDateChanged(@NonNull final DatePicker view, final int year, final int month, final int dayOfMonth) {
-                super.onDateChanged(view, year, month, dayOfMonth);
-                onClick(this, BUTTON_POSITIVE);
-                dismiss();
-            }
-        }.show();
-    };
+        startTimeAndDatePicker(true, true);
+    }
 
     private void timeClicked() {
-        final Calendar calendar = getTimePickerCalendar();
-        final int hour = calendar.get(Calendar.HOUR_OF_DAY);
-        final int minute = calendar.get(Calendar.MINUTE);
+        startTimeAndDatePicker(false, false);
+    }
 
-        new TimePickerDialog(DirectionsActivity.this, 0, (view, hour1, minute1) -> {
-            calendar.set(Calendar.HOUR_OF_DAY, hour1);
-            calendar.set(Calendar.MINUTE, minute1);
-            long timeInMillis = calendar.getTimeInMillis();
-            if (timeIsToday && timeInMillis - System.currentTimeMillis() < -3601000l) {
-                // time for today would be more than 1 hour in the past
-                // so it seems the user wants tomorrow, add 24h
-                timeInMillis += 24 * 3600000l;
-            }
-            timeSpec = new TimeSpec.Absolute(timeSpec.depArr, timeInMillis);
+    private void startTimeAndDatePicker(final boolean startWithDate, final boolean endWithTime) {
+        new TimeAndDatePicker(this, timeZoneSelector, timeSpec.timeInMillis(), timeIsToday,
+                (timeMillis, timeIsToday) -> {
+            this.timeSpec = new TimeSpec.Absolute(timeSpec.depArr, timeMillis);
+            this.timeIsToday = timeIsToday;
             updateGUI();
-        }, hour, minute, DateFormat.is24HourFormat(DirectionsActivity.this)) {
-            private boolean fingerIsDown;
-            private boolean isMinuteChanged;
-
-            private void fireOk() {
-                onClick(this, BUTTON_POSITIVE);
-                dismiss();
-            }
-
-            @Override
-            public void onTimeChanged(final TimePicker view, final int newHourOfDay, final int newMinute) {
-                super.onTimeChanged(view, newHourOfDay, newMinute);
-                if (newMinute != minute) {
-                    isMinuteChanged = true;
-                    if (!fingerIsDown)
-                        fireOk();
-                }
-            }
-
-            @Override
-            public void setView(final View timePickerView) {
-                // need to wrap the time picker into another frame view
-                // to be able to intercept the touch events
-                // which is only possible by overloading onInterceptTouchEvent()
-                // which requires a new class!
-                super.setView(new FrameLayout(timePickerView.getContext()) {
-                    {
-                        addView(timePickerView);
-                    }
-
-                    @Override
-                    public boolean onInterceptTouchEvent(final MotionEvent ev) {
-                        final int action = ev.getAction();
-                        switch (action) {
-                            case MotionEvent.ACTION_DOWN:
-                                fingerIsDown = true;
-                                break;
-                            case MotionEvent.ACTION_UP:
-                                fingerIsDown = false;
-                                if (isMinuteChanged)
-                                    fireOk();
-                                break;
-                        }
-                        return super.onInterceptTouchEvent(ev);
-                    }
-                });
-            }
-        }.show();
-    };
-
-    private Calendar getTimePickerCalendar() {
-        final Calendar calendar = new GregorianCalendar(timeZoneSelector.getInputTimeZone());
-        calendar.setTimeInMillis(((TimeSpec.Absolute) timeSpec).timeMs);
-        return calendar;
+        }).show(startWithDate, endWithTime);
     }
 
     private void handleDiffClick() {

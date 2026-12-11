@@ -22,6 +22,10 @@
     <string name="disclaimer_responsibility_2line">errors and omis-\nsions excepted</string>
     <string name="navigation_drawer_message">I\'m developing Öffi with love in my spare time. It\'s free to use and there are no ads. If you would like show your support, can you rate the app 5 stars and recommend it to your friends?</string>
 
+    <!-- time and date picker -->
+    <string name="timeanddatepicker_date">Date</string>
+    <string name="timeanddatepicker_now">Now</string>
+
     <!-- action bar -->
     <string name="action_bar_navigator_description">Navigator</string>
     <string name="action_bar_back_description">Back</string>
@@ -311,6 +315,7 @@
     <string name="departures_action_explore_nearby_title">Show departures nearby</string>
     <string name="departures_action_favorite_title">Favorite</string>
     <string name="departures_action_show_arrivals_title">Show departures or arrivals</string>
+    <string name="departures_action_set_time_title">Set time</string>
     <string name="departures_action_cancelled_title">Hide cancelled departures</string>
     <string name="departures_action_order_by_schedule_title">Sort by scheduled time</string>
     <string name="departures_progress">Loading departures / arrivals …</string>
