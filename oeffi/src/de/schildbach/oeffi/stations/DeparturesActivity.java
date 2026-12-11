@@ -71,6 +71,7 @@ import de.schildbach.oeffi.util.KeyWordMatcher;
 import de.schildbach.oeffi.util.LineView;
 import de.schildbach.oeffi.util.Objects;
 import de.schildbach.oeffi.util.OverflowTextView;
+import de.schildbach.oeffi.util.TimeAndDatePicker;
 import de.schildbach.oeffi.util.Toast;
 import de.schildbach.oeffi.util.ToggleImageButton;
 import de.schildbach.oeffi.util.ViewUtils;
@@ -247,6 +248,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     private ImageButton nearbyButton;
     private ToggleImageButton favoriteButton;
     private ToggleImageButton showArrivalsButton;
+    private ImageButton setTimeButton;
     private ToggleImageButton hideCancelledDeparturesButton;
     private ToggleImageButton sortByScheduledTimeButton;
     private FilterSearchView filterSearchView;
@@ -267,6 +269,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     private boolean autoRefreshDisabled = false;
     private Date nextLaterTime, nextEarlierTime;
     private Date presetTime;
+    private Date userTime;
     private JourneyRef presetJourneyRef;
     private Date presetDepartureTime;
     private boolean showArrivals = false;
@@ -284,7 +287,9 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     private AppCompatSpinner dropdownView;
     private Drawable dropdownViewBackground;
 //    private TextView nameView;
-    private TextView timeView;
+    private View timeView;
+    private TextView timeTextView;
+    private ImageButton timeClearButton;
 //    private TextView idView;
     private ViewGroup linesGroup;
     private ViewAnimator linesGroupContainer;
@@ -298,6 +303,9 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        final Intent intent = getIntent();
+        this.presetTime = (Date) intent.getSerializableExtra(INTENT_EXTRA_PRESETTIME);
 
         backgroundThread = new HandlerThread("queryDeparturesThread", Process.THREAD_PRIORITY_BACKGROUND);
         backgroundThread.start();
@@ -343,9 +351,13 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                 }
             }
         });
+        if (presetTime == null) {
+            setTimeButton = actionBar.addButton(R.drawable.ic_clock_standard_white_24dp, R.string.departures_action_set_time_title);
+            setTimeButton.setOnClickListener(v -> pickTime());
+        }
         showArrivalsButton = actionBar.addToggleButton(R.drawable.ic_arrival_departure_white_24dp,
                 R.string.departures_action_show_arrivals_title);
-        actionBar.addButtonSplit();
+        actionBar.addButtonSplit(); /////////////// split
         hideCancelledDeparturesButton = actionBar
                 // .addToggleButton(R.drawable.ic_cancelled_toggle_24dp,
                 .addColoredToggleButton(R.drawable.ic_cancelled_hide_24dp,
@@ -468,10 +480,8 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
 
         resultStatusView = findViewById(R.id.departures_result_status);
 
-        final Intent intent = getIntent();
         final String networkName = intent.getStringExtra(INTENT_EXTRA_NETWORK);
         final NetworkId network = NetworkId.valueOf(requireNonNull(networkName));
-        this.presetTime = (Date) intent.getSerializableExtra(INTENT_EXTRA_PRESETTIME);
         final String stationSerialized = intent.getStringExtra(INTENT_EXTRA_STATION);
         final Station station = new Station(network, (Location) Objects.deserializeFromString(stationSerialized));
         this.presetJourneyRef = (JourneyRef) Objects.deserializeFromString(intent.getStringExtra(INTENT_EXTRA_JOURNEYREF));
@@ -489,14 +499,17 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                     loadProductFilter()));
         }
 
-        timeView = findViewById(R.id.departures_time_text);
-        if (presetTime != null) {
-            timeView.setVisibility(View.VISIBLE);
-            final long presetTimeMs = presetTime.getTime();
-            final String text = String.format("%s %s",
-                    Formats.formatDate(timeZoneSelector, System.currentTimeMillis(), presetTimeMs, PTDate.NETWORK_OFFSET),
-                    Formats.formatTime(timeZoneSelector, presetTimeMs, PTDate.NETWORK_OFFSET));
-            timeView.setText(text);
+        timeView = findViewById(R.id.departures_time);
+        timeTextView = findViewById(R.id.departures_time_text);
+        timeClearButton = findViewById(R.id.departures_time_clear);
+        if (presetTime == null) {
+            timeTextView.setOnClickListener(v -> pickTime());
+            timeClearButton.setVisibility(View.VISIBLE);
+            timeClearButton.setOnClickListener(v -> {
+                userTime = null;
+                updateGUI(false);
+                requestRefresh(true, false);
+            });
         }
 
         final View disclaimerView = findViewById(R.id.departures_disclaimer_group);
@@ -595,6 +608,16 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         }
 
         startPeriodicUpdateGuiRunnable();
+    }
+
+    private void pickTime() {
+        final boolean timeIsSet = userTime != null;
+        final long time = timeIsSet ? userTime.getTime() : System.currentTimeMillis();
+        new TimeAndDatePicker(this, timeZoneSelector, time, timeIsSet, (timeMillis, timeIsToday) -> {
+            userTime = new Date(timeMillis);
+            requestRefresh(true, false);
+            updateGUI(false);
+        }).show(false, true);
     }
 
     private long nextTimeRefreshMs;
@@ -827,7 +850,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             fromTime = time;
         } else {
             modeAppend = false;
-            fromTime = presetTime != null ? presetTime : new Date();
+            fromTime = presetTime != null ? presetTime : userTime != null ? userTime : new Date();
             nextLaterTime = null;
             nextEarlierTime = new Date(fromTime.getTime() - 30 * 60 * 1000);
             for (final Station station : stations) {
@@ -1317,6 +1340,18 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
 //            headerView.setOnClickListener(null);
 //        }
 
+        final Date showTime = presetTime != null ? presetTime : userTime != null ? userTime : null;
+        if (showTime != null) {
+            timeView.setVisibility(View.VISIBLE);
+            final long presetTimeMs = showTime.getTime();
+            final String text = String.format("%s %s",
+                    Formats.formatDate(timeZoneSelector, System.currentTimeMillis(), presetTimeMs, PTDate.NETWORK_OFFSET),
+                    Formats.formatTime(timeZoneSelector, presetTimeMs, PTDate.NETWORK_OFFSET));
+            timeTextView.setText(text);
+        } else {
+            timeView.setVisibility(View.GONE);
+        }
+
         // lines
         linesGroupFull.removeAllViews();
         linesGroupCompact.removeAllViews();
@@ -1435,7 +1470,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         }
     }
 
-    private class DepartureViewHolder extends RecyclerView.ViewHolder {
+    private static class DepartureViewHolder extends RecyclerView.ViewHolder {
         private final TextView timeRelView;
         private final TextView timeAbsView;
         private final TextView delayView;
@@ -1472,7 +1507,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                 msgViewExpanded += 1;
                 if (msgViewExpanded >= 3)
                     msgViewExpanded = 0;
-                saveExpandedState(station, departure, msgViewExpanded);
+                context.saveExpandedState(station, departure, msgViewExpanded);
                 renderMsgView();
             });
 
@@ -1492,16 +1527,19 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
         private boolean renderTimeDependentElements(final long now) {
             final boolean refIsNow;
             final long referenceTime;
-            if (context.presetTime == null) {
-                refIsNow = true;
-                referenceTime = now;
-            } else {
+            if (context.presetTime != null) {
                 final long pt = context.presetTime.getTime();
                 refIsNow = pt <= now;
                 referenceTime = refIsNow ? now : pt;
+            } else if (context.userTime != null) {
+                refIsNow = false;
+                referenceTime = context.userTime.getTime();
+            } else {
+                refIsNow = true;
+                referenceTime = now;
             }
 
-            timeView.setTextColor(getColor(refIsNow ? R.color.fg_highlighted : R.color.fg_significant));
+            context.timeTextView.setTextColor(context.getColor(refIsNow ? R.color.fg_highlighted : R.color.fg_significant));
 
             final PTDate predictedTime = departure.predictedTime;
             final PTDate plannedTime = departure.plannedTime;
@@ -1524,11 +1562,12 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             final String relTime = Formats.formatTimeDiff(context, referenceTime, timeMillis, refIsNow);
             timeRelView.setText(relTime);
 
-            final PTDate displayTime = timeZoneSelector.getDisplay(time);
-            final StringBuilder timeAbs = new StringBuilder(Formats.formatDate(timeZoneSelector, referenceTime, displayTime, false, ""));
+            final PTDate displayTime = context.timeZoneSelector.getDisplay(time);
+            final StringBuilder timeAbs = new StringBuilder(Formats.formatDate(
+                    context.timeZoneSelector, referenceTime, displayTime, false, ""));
             if (timeAbs.length() > 0)
                 timeAbs.append(',').append(Constants.CHAR_HAIR_SPACE);
-            timeAbs.append(Formats.formatTime(timeZoneSelector, displayTime));
+            timeAbs.append(Formats.formatTime(context.timeZoneSelector, displayTime));
             timeAbsView.setText(timeAbs);
 
             return isPredicted;
@@ -1550,17 +1589,17 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             // time abs
             ViewUtils.setTypeFace(timeAbsView, (isPredicted ? Typeface.ITALIC : 0) + (isCancelled ? Typeface.BOLD : 0));
             ViewUtils.setCancelledStrikeThru(timeAbsView, isCancelled);
-            timeAbsView.setTextColor(getColor(isCancelled ? R.color.fg_cancelled : R.color.fg_significant));
+            timeAbsView.setTextColor(context.getColor(isCancelled ? R.color.fg_cancelled : R.color.fg_significant));
 
             // delay
             if (isPredicted) {
                 final long delay = predictedTime != null && plannedTime != null
                         ? predictedTime.getTime() - plannedTime.getTime() : 0;
                 final long delayMins = delay / Constants.MINUTE_IN_MILLIS;
-                delayView.setText(delayMins == 0 ? null : getString(R.string.departures_delay_format, delayMins));
+                delayView.setText(delayMins == 0 ? null : context.getString(R.string.departures_delay_format, delayMins));
                 ViewUtils.setTypeFace(delayView, Typeface.ITALIC);
             } else if (isPredictedTimeMissing) {
-                delayView.setText(getString(R.string.departures_delay_missing));
+                delayView.setText(context.getString(R.string.departures_delay_missing));
                 ViewUtils.setTypeFace(delayView, Typeface.BOLD);
             } else {
                 delayView.setText(null);
@@ -1577,7 +1616,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             final boolean isArrival = departure.isArrival;
             final String destinationText;
             if (destination != null) {
-                if (isShowOriginalDirectionText() && destination.directionText != null) {
+                if (context.isShowOriginalDirectionText() && destination.directionText != null) {
                     destinationText = (isArrival ? Constants.ORIGIN_ARROW_PREFIX : Constants.DESTINATION_ARROW_PREFIX) + destination.directionText;
                 } else {
                     final String prefix;
@@ -1601,17 +1640,18 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             }
 
             if (departure.journeyRef != null
-                    && NetworkProviderFactory.provider(network).hasCapabilities(NetworkProvider.Capability.JOURNEY)) {
+                    && NetworkProviderFactory.provider(context.network).hasCapabilities(NetworkProvider.Capability.JOURNEY)) {
                 final View.OnClickListener onClickListener = clickedView -> {
                     context.queryJourneyRunnable = QueryJourneyRunnable.startShowJourney(
                             context, clickedView, context.queryJourneyRunnable,
                             context.handler, context.backgroundHandler,
-                            selectedNetwork, departure.journeyRef, isDriverMode,
+                            context.selectedNetwork, departure.journeyRef,
+                            context.isDriverMode,
                             station, departure.plannedTime,
                             null, null,
                             true,
                             false,
-                            getReturnHereIntent());
+                            context.getReturnHereIntent());
                 };
                 itemView.setOnClickListener(onClickListener);
                 lineView.setOnClickListener(onClickListener);
@@ -1625,7 +1665,7 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
             if (position != null) {
                 positionView.setVisibility(View.VISIBLE);
                 positionView.setText(position.toString());
-                positionView.setBackgroundColor(getColor(
+                positionView.setBackgroundColor(context.getColor(
                         position.equals(departure.plannedPosition)
                                 ? R.color.bg_position
                                 : R.color.bg_position_changed));
@@ -1651,12 +1691,12 @@ public class DeparturesActivity extends OeffiActivity implements StationsAware {
                 : Stream.of(departure.message, departure.line.message)
                     .filter(java.util.Objects::nonNull)
                     .collect(Collectors.joining("\n"));
-            msgViewExpanded = getExpandedState(station, departure);
+            msgViewExpanded = context.getExpandedState(station, departure);
             renderMsgView();
         }
 
         private void renderMsgView() {
-            if (!showJourneyMessages || msgViewMessageText == null) {
+            if (!context.showJourneyMessages || msgViewMessageText == null) {
                 msgView.setVisibility(View.GONE);
                 msgView.setText(null);
                 return;
