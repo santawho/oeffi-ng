@@ -65,13 +65,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import de.schildbach.oeffi.Application;
 import de.schildbach.oeffi.OeffiActivity;
 import de.schildbach.oeffi.R;
+import de.schildbach.oeffi.directions.QueryTripRunnable;
 import de.schildbach.oeffi.directions.TripDetailsActivity;
 import de.schildbach.oeffi.directions.TripUtils;
+import de.schildbach.oeffi.pebble.PebbleBridge;
+import de.schildbach.oeffi.pebble.PebbleProtocol;
 import de.schildbach.oeffi.tripeval.TripRenderer;
 import de.schildbach.oeffi.util.ClockUtils;
 import de.schildbach.oeffi.util.Formats;
@@ -461,6 +465,46 @@ public class NavigationNotification {
         return found.get();
     }
 
+    public static NavigationNotification findActive(final Context context) {
+        final AtomicReference<NavigationNotification> found = new AtomicReference<>();
+        forAllActiveNotifications(context, "findActive", navigationNotification -> {
+            found.set(navigationNotification);
+            return false;
+        });
+        return found.get();
+    }
+
+    /* Starts navigating a trip without opening TripNavigatorActivity, as that activity would do on its first update. */
+    public static boolean startHeadless(final Context context, final NetworkId network, final Trip trip) {
+        if (!NavigationAlarmManager.getInstance().checkPermission(null))
+            return false;
+        final QueryTripRunnable.TripRequestData requestData = new QueryTripRunnable.TripRequestData();
+        requestData.from = trip.from;
+        requestData.to = trip.to;
+        requestData.date = trip.getMinTime();
+        requestData.dep = true;
+        final TripDetailsActivity.RenderConfig renderConfig = new TripDetailsActivity.RenderConfig();
+        renderConfig.queryTripsRequestData = requestData;
+        final Intent intent = TripNavigatorActivity.buildStartIntent(context, network, trip, renderConfig,
+                TripNavigatorActivity.DELETEREQUEST_NOT_REQUESTED, TripDetailsActivity.Page.NEXT_EVENT, null, false);
+        NavigationAlarmManager.runOnHandlerThread(() -> {
+            final NavigationNotification navigationNotification = new NavigationNotification(intent);
+            final Configuration configuration = Objects.clone(navigationNotification.getConfiguration());
+            configuration.soundEnabled = true;
+            navigationNotification.internUpdateFromForeground(trip, configuration);
+        });
+        return true;
+    }
+
+    public static boolean refreshFromWatch(final Context context) {
+        final NavigationNotification navigationNotification = findActive(context);
+        if (navigationNotification == null)
+            return false;
+        NavigationAlarmManager.runOnHandlerThread(() ->
+                navigationNotification.refresh(true, false, false, 0));
+        return true;
+    }
+
     private static void forAllActiveNotifications(
             final Context context,
             final String logText,
@@ -490,6 +534,10 @@ public class NavigationNotification {
     }
 
     public static void removeAllGuides(final Context context) {
+        forAllActiveNotifications(context, "removeAll", navigationNotification -> {
+            PebbleBridge.onNavigationEnded(context, navigationNotification.getTrip());
+            return true;
+        });
         final NotificationManagerCompat notificationManager = getNotificationManager(context);
         final List<StatusBarNotification> activeNotifications =
                 notificationManager.getActiveNotifications();
@@ -506,7 +554,9 @@ public class NavigationNotification {
 
     public static void remove(final OeffiActivity context, final Intent intent) {
         NavigationAlarmManager.runOnHandlerThread(() -> {
-            new NavigationNotification(intent).remove();
+            final NavigationNotification navigationNotification = new NavigationNotification(intent);
+            navigationNotification.remove();
+            PebbleBridge.onNavigationEnded(context, navigationNotification.getTrip());
         });
     }
 
@@ -1152,6 +1202,7 @@ public class NavigationNotification {
         final long duration = timeoutAt.getTime() - nowTime;
         if (duration <= 1000) {
             remove();
+            PebbleBridge.onNavigationEnded(context, trip);
             return false;
         }
         final RemoteViews notificationLayout = new RemoteViews(context.getPackageName(), R.layout.navigation_notification);
@@ -1499,6 +1550,10 @@ public class NavigationNotification {
         }
 
         postEventNotifications(newEventNotifications);
+
+        PebbleBridge.onNavigationUpdate(context, trip, tripRenderer,
+                anyImportantIssues ? PebbleProtocol.VIBRATE_ALARM
+                        : reminderSoundId != 0 ? PebbleProtocol.VIBRATE_REMINDER : 0);
 
         if (anyImportantIssues) {
             playAlarmSoundAndVibration(-1,
