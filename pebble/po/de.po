@@ -1,0 +1,93 @@
+# German translation of Öffi NG for Pebble.
+msgid ""
+msgstr ""
+"Project-Id-Version: Öffi NG for Pebble 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 14:04+0100\n"
+"PO-Revision-Date: 2026-12-14 14:00+0100\n"
+"Last-Translator: koyu\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/c/board_window.c:83
+msgid "No departures"
+msgstr "Keine Abfahrten"
+
+#: src/c/board_window.c:101 src/c/favorites_window.c:113
+msgid "Loading..."
+msgstr "Lädt..."
+
+#: src/c/comm.c:67 src/c/comm.c:121
+msgid "No answer from Öffi NG. Is it installed on your phone?"
+msgstr "Keine Antwort von Öffi NG. Ist es auf dem Telefon installiert?"
+
+#: src/c/comm.c:177
+msgid "Phone not connected"
+msgstr "Telefon nicht verbunden"
+
+#: src/c/destination_window.c:80
+msgid "Searching..."
+msgstr "Suche..."
+
+#: src/c/destination_window.c:87
+msgid "Sorry, I did not catch that. Press select to try again."
+msgstr "Leider nicht verstanden. Drücke Select für einen neuen Versuch."
+
+#: src/c/destination_window.c:93 src/c/main.c:51
+msgid "Navigate to"
+msgstr "Navigieren nach"
+
+#: src/c/destination_window.c:107 src/c/destination_window.c:142
+msgid "Starting navigation..."
+msgstr "Navigation startet..."
+
+#: src/c/main.c:50
+msgid "Navigation"
+msgstr "Navigation"
+
+#: src/c/main.c:52 src/c/main.c:115
+msgid "Nearby"
+msgstr "In der Nähe"
+
+#: src/c/main.c:53
+msgid "Favorites"
+msgstr "Favoriten"
+
+#: src/c/nav_window.c:63
+msgid "No active navigation"
+msgstr "Keine aktive Navigation"
+
+#: src/c/nav_window.c:65
+msgid "Arrived"
+msgstr "Angekommen"
+
+#: src/c/nav_window.c:121
+msgid "Transfer"
+msgstr "Umstieg"
+
+#: src/c/nav_window.c:121 src/c/nav_window.c:126 src/c/util.c:141
+msgid "min"
+msgstr "min"
+
+#: src/c/nav_window.c:126
+msgid "Walk"
+msgstr "Fußweg"
+
+#: src/c/nav_window.c:136
+msgid "Destination"
+msgstr "Ziel"
+
+#: src/c/nav_window.c:147
+msgid "Services cancelled"
+msgstr "Fahrten fallen aus"
+
+#: src/c/nav_window.c:150
+msgid "Connection at risk"
+msgstr "Anschluss gefährdet"
+
+#: src/c/util.c:136
+msgid "NOW"
+msgstr "JETZT"

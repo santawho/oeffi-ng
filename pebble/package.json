@@ -1,0 +1,89 @@
+{
+  "name": "oeffi-ng-pebble",
+  "author": "koyu",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Öffi NG",
+    "uuid": "9bc709bb-a99d-46ca-8d64-1b1d2d205ee7",
+    "sdkVersion": "3",
+    "enableMultiJS": false,
+    "targetPlatforms": [
+      "aplite",
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "capabilities": [],
+    "messageKeys": [],
+    "companionApp": {
+      "android": {
+        "url": "https://github.com/santawho/oeffi-ng",
+        "apps": [
+          {
+            "package": "de.santawho.oeffi_ng"
+          },
+          {
+            "package": "de.santawho.oeffi_ng.debug"
+          }
+        ]
+      }
+    },
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_DICTATE",
+          "file": "images/menu_dictate.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_NEAREST",
+          "file": "images/menu_nearest.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_FAVORITES",
+          "file": "images/menu_favorites.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TIMELINE_SMALL",
+          "file": "images/timeline_small.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_TIMELINE_LARGE",
+          "file": "images/timeline_large.png"
+        }
+      ],
+      "publishedMedia": [
+        {
+          "name": "TRANSIT",
+          "id": 1,
+          "timeline": {
+            "tiny": "IMAGE_MENU_ICON",
+            "small": "IMAGE_TIMELINE_SMALL",
+            "large": "IMAGE_TIMELINE_LARGE"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -8,6 +8,10 @@ including delays and replacement bus service for more and more transport authori
 **A lot of new features** have been added in this fork and continue to be added. Stay tuned!
 See details in the [Wiki](../../wiki).
 
+## Pebble
+
+The [pebble](pebble) folder holds a watch app that shows departures and trip navigation from Öffi NG on a Pebble.
+
 ## Discussions
 
 There is a public Matrix group at https://matrix.to/#/#oeffi-ng:matrix.org .
