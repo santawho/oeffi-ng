@@ -736,7 +736,7 @@ public class TripsOverviewActivity extends OeffiActivity {
                             postCheckMoreRunnable(false);
                     });
                     return true;
-                } catch (final SessionExpiredException | NotFoundException x) {
+                } catch (final SessionExpiredException x) { //  | NotFoundException ... why??? -- removed handled by IOException ...
                     if (tries < MAX_TRIES_ON_SESSION_EXPIRED) {
                         try { TimeUnit.MILLISECONDS.sleep(100L * tries); } catch (InterruptedException ix) {}
                         continue;
@@ -754,7 +754,8 @@ public class TripsOverviewActivity extends OeffiActivity {
                     log.info(message, x);
                     if (cancelled.get() || tries >= Constants.MAX_TRIES_ON_IO_PROBLEM) {
                         if (x instanceof SocketTimeoutException || x instanceof UnknownHostException
-                                || x instanceof SocketException || x instanceof SSLException) {
+                                || x instanceof SocketException || x instanceof SSLException
+                                || x instanceof NotFoundException) {
                             runOnUiThread(() -> new Toast(TripsOverviewActivity.this).toast(R.string.toast_network_problem));
                         } else if (x instanceof InternalErrorException) {
                             runOnUiThread(() -> new Toast(TripsOverviewActivity.this).toast(R.string.toast_internal_error,
