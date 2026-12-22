@@ -64,26 +64,24 @@
 
     <queries>
         <intent>
-            <action
-                android:name="android.speech.RecognitionService" />
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
-            <action
-                android:name="android.intent.action.ASSIST" />
+            <action android:name="android.speech.RecognitionService" />
         </intent>
         <intent>
-            <action
-                android:name="android.intent.action.VIEW" />
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
         <intent>
-            <action
-                android:name="android.intent.action.VIEW" />
+            <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/gpx+xml" />
         </intent>
         <intent>
-            <action
-                android:name="android.intent.action.VIEW" />
+            <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.google-earth.kml+xml" />
         </intent>
         <!-- Android System Package Installer -->
