@@ -1,0 +1,133 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Öffi NG for Pebble package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Öffi NG for Pebble\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 19:08+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/c/board_window.c:89
+msgid "No departures"
+msgstr ""
+
+#: src/c/board_window.c:109 src/c/favorites_window.c:114
+#: src/c/journey_window.c:150 src/c/trip_window.c:142
+msgid "Loading..."
+msgstr ""
+
+#: src/c/board_window.c:153
+msgid "Navigate from here"
+msgstr ""
+
+#: src/c/comm.c:88 src/c/comm.c:177
+msgid "No answer from Öffi NG. Is it installed on your phone?"
+msgstr ""
+
+#: src/c/comm.c:238
+msgid "Phone not connected"
+msgstr ""
+
+#: src/c/destination_window.c:81
+msgid "Searching..."
+msgstr ""
+
+#: src/c/destination_window.c:88
+msgid "Sorry, I did not catch that. Press select to try again."
+msgstr ""
+
+#: src/c/destination_window.c:94 src/c/main.c:50
+msgid "Navigate to"
+msgstr ""
+
+#: src/c/destination_window.c:108 src/c/destination_window.c:143
+#: src/c/journey_window.c:98
+msgid "Starting navigation..."
+msgstr ""
+
+#: src/c/journey_window.c:85
+msgid "Again: navigate"
+msgstr ""
+
+#: src/c/main.c:49
+msgid "Navigation"
+msgstr ""
+
+#: src/c/main.c:51
+msgid "Nearby"
+msgstr ""
+
+#: src/c/main.c:52
+msgid "Favorites"
+msgstr ""
+
+#: src/c/nav_menu_window.c:34
+msgid "Trip"
+msgstr ""
+
+#: src/c/nav_menu_window.c:37
+msgid "Refresh"
+msgstr ""
+
+#: src/c/nav_menu_window.c:40
+msgid "End navigation"
+msgstr ""
+
+#: src/c/nav_menu_window.c:44
+msgid "Ending..."
+msgstr ""
+
+#: src/c/nav_menu_window.c:46
+msgid "Press again to end"
+msgstr ""
+
+#: src/c/nav_window.c:70
+msgid "No active navigation"
+msgstr ""
+
+#: src/c/nav_window.c:72
+msgid "Arrived"
+msgstr ""
+
+#: src/c/nav_window.c:119
+msgid "Select: Navigate to"
+msgstr ""
+
+#: src/c/nav_window.c:145
+msgid "Transfer"
+msgstr ""
+
+#: src/c/nav_window.c:145 src/c/nav_window.c:150 src/c/trip_window.c:102
+#: src/c/util.c:152
+msgid "min"
+msgstr ""
+
+#: src/c/nav_window.c:150 src/c/trip_window.c:102
+msgid "Walk"
+msgstr ""
+
+#: src/c/nav_window.c:164
+msgid "Destination"
+msgstr ""
+
+#: src/c/nav_window.c:176
+msgid "Services cancelled"
+msgstr ""
+
+#: src/c/nav_window.c:179
+msgid "Connection at risk"
+msgstr ""
+
+#: src/c/util.c:147
+msgid "NOW"
+msgstr ""

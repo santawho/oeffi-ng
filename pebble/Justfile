@@ -1,0 +1,39 @@
+# List the recipes.
+default:
+    @just --list
+
+# Build the app for every platform into a .pbw in build/, named after this folder.
+build:
+    pebble build
+
+# Install on an emulator: just install-emulator basalt
+install-emulator platform="basalt": build
+    pebble install --emulator {{platform}}
+
+# Install on a watch through the Pebble app's developer connection: just install-phone 192.168.1.23
+install-phone ip: build
+    pebble install --phone {{ip}}
+
+# Show the app logs of an emulator.
+logs platform="basalt":
+    pebble logs --emulator {{platform}}
+
+# Take a screenshot of an emulator.
+screenshot platform="basalt" file="screenshot.png":
+    pebble screenshot --emulator {{platform}} --no-open {{file}}
+
+# Stop all emulators.
+kill:
+    pebble kill
+
+# Extract the texts into po/oeffi-ng.pot and merge them into every po/*.po (needs gettext).
+po:
+    tools/update-po.sh
+
+# Check every translation for errors (needs gettext).
+check-po:
+    @for po in po/*.po; do msgfmt --check --statistics -o /dev/null "$po"; done
+
+# Remove the build output.
+clean:
+    pebble clean

@@ -1,0 +1,68 @@
+#
+# This file is the default set of rules to compile a Pebble application.
+#
+# Feel free to customize this to your needs.
+#
+import os.path
+import sys
+
+top = '.'
+out = 'build'
+
+
+def options(ctx):
+    ctx.load('pebble_sdk')
+
+
+def configure(ctx):
+    """
+    This method is used to configure your build. ctx.load(`pebble_sdk`) automatically configures
+    a build for each valid platform in `targetPlatforms`. Platform-specific configuration: add your
+    change after calling ctx.load('pebble_sdk') and make sure to set the correct environment first.
+    Universal configuration: add your change prior to calling ctx.load('pebble_sdk').
+    """
+    ctx.load('pebble_sdk')
+
+
+def build(ctx):
+    ctx.load('pebble_sdk')
+
+    # The Watchy runs the flint binary: this flag and the record in src/c/watchy.c give it the full screen.
+    if 'flint' in ctx.env.TARGET_PLATFORMS:
+        flint = ctx.all_envs['flint']
+        flint.append_value('CFLAGS', ['-include', ctx.path.find_node('src/c/watchy_flags.h').abspath()])
+        flint.append_value('LINKFLAGS', ['-Wl,--undefined=oeffi_platform_info'])
+
+    build_worker = os.path.exists('worker_src')
+    binaries = []
+
+    sys.path.insert(0, ctx.path.find_dir('tools').abspath())
+    import po2c
+
+    translations = ctx.path.get_bld().make_node('generated/translations.c')
+    translations.parent.mkdir()
+    generated = po2c.generate([node.abspath() for node in ctx.path.ant_glob('po/*.po')])
+    if not os.path.exists(translations.abspath()) or translations.read() != generated:
+        translations.write(generated)
+
+    cached_env = ctx.env
+    for platform in ctx.env.TARGET_PLATFORMS:
+        ctx.env = ctx.all_envs[platform]
+        ctx.set_group(ctx.env.PLATFORM_NAME)
+        app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
+        ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c') + [translations], target=app_elf, bin_type='app')
+
+        if build_worker:
+            worker_elf = '{}/pebble-worker.elf'.format(ctx.env.BUILD_DIR)
+            binaries.append({'platform': platform, 'app_elf': app_elf, 'worker_elf': worker_elf})
+            ctx.pbl_build(source=ctx.path.ant_glob('worker_src/c/**/*.c'),
+                          target=worker_elf,
+                          bin_type='worker')
+        else:
+            binaries.append({'platform': platform, 'app_elf': app_elf})
+    ctx.env = cached_env
+
+    ctx.set_group('bundle')
+    ctx.pbl_bundle(binaries=binaries,
+                   js=ctx.path.ant_glob('src/pkjs/**/*.js'),
+                   js_entry_file='src/pkjs/index.js')

@@ -30,6 +30,18 @@
         android:title="@string/navigation_never_use_alarms_title"
         android:summary="@string/navigation_never_use_alarms_summary" />
 
+    <CheckBoxPreference
+        android:defaultValue="true"
+        android:key="pebble_navigation_alerts"
+        android:title="@string/pebble_navigation_alerts_title"
+        android:summary="@string/pebble_navigation_alerts_summary" />
+
+    <CheckBoxPreference
+        android:defaultValue="true"
+        android:key="pebble_timeline"
+        android:title="@string/pebble_timeline_title"
+        android:summary="@string/pebble_timeline_summary" />
+
 <!--
     <CheckBoxPreference
         android:defaultValue="false"

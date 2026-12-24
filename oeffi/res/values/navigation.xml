@@ -391,4 +391,17 @@
     <string name="navigation_event_notify_to_station_ondemand">to %1$s (on-demand service)</string>
     <string name="navigation_event_notify_to_station_replacement">to %1$s (replacement service)</string>
 
+    <string name="pebble_navigation_alerts_title">Open on Pebble for alerts</string>
+    <string name="pebble_navigation_alerts_summary">Opens the Öffi NG app on a connected Pebble watch for navigation reminders and alarms</string>
+    <string name="pebble_timeline_title">Pebble timeline</string>
+    <string name="pebble_timeline_summary">Adds the departures and the arrival of the navigated trip to the timeline of a connected Pebble watch</string>
+    <string name="pebble_no_destinations">No matching stop or place found.</string>
+    <string name="pebble_no_nearby_stations">No stations found nearby.</string>
+    <string name="pebble_no_journey">No details for this departure.</string>
+    <string name="pebble_no_trip">No upcoming connection found.</string>
+    <string name="pebble_no_exact_alarms">Allow exact alarms for Öffi NG to start navigation.</string>
+    <string name="pebble_no_notification_permission">Allow notifications for Öffi NG to start navigation.</string>
+    <string name="pebble_no_location_permission_navigation">Allow location access for the Pebble app to plan from where you are.</string>
+    <string name="pebble_no_location_permission">Allow location access for the Pebble app to find stations nearby.</string>
+
 </resources>
