@@ -358,9 +358,12 @@
     <string name="pebble_timeline_title">Pebble Timeline</string>
     <string name="pebble_timeline_summary">Trägt Abfahrten und Ankunft der navigierten Reise in die Timeline einer verbundenen Pebble Uhr ein</string>
     <string name="pebble_no_destinations">Keine passende Haltestelle oder Adresse gefunden.</string>
+    <string name="pebble_no_nearby_stations">Keine Haltestellen in der Nähe gefunden.</string>
+    <string name="pebble_no_journey">Keine Details zu dieser Abfahrt.</string>
     <string name="pebble_no_trip">Keine kommende Verbindung gefunden.</string>
     <string name="pebble_no_exact_alarms">Erlaube Öffi NG exakte Alarme, um die Navigation zu starten.</string>
-    <string name="pebble_no_location_permission_navigation">Erlaube Öffi NG den Standortzugriff, um ab deinem Standort zu planen.</string>
-    <string name="pebble_no_location_permission">Erlaube Öffi NG den Standortzugriff, um die nächste favorisierte Haltestelle zu finden.</string>
+    <string name="pebble_no_notification_permission">Erlaube Öffi NG Benachrichtigungen, um die Navigation zu starten.</string>
+    <string name="pebble_no_location_permission_navigation">Erlaube der Pebble-App den Standortzugriff, um ab deinem Standort zu planen.</string>
+    <string name="pebble_no_location_permission">Erlaube der Pebble-App den Standortzugriff, um Haltestellen in der Nähe zu finden.</string>
 
 </resources>

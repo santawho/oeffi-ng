@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import de.schildbach.oeffi.directions.navigation.NavigationNotification;
+import de.schildbach.pte.dto.Point;
 import io.rebble.pebblekit2.client.java.BaseJavaPebbleListenerService;
 import io.rebble.pebblekit2.common.model.PebbleDictionaryItem;
 import io.rebble.pebblekit2.common.model.ReceiveResult;
@@ -57,9 +58,14 @@ public class PebbleListenerService extends BaseJavaPebbleListenerService {
             return;
         }
         final int request = intValue(data.get(PebbleProtocol.KEY_REQUEST));
-        final long favoriteId = intValue(data.get(PebbleProtocol.KEY_FAVORITE_ID));
+        final long stationId = intValue(data.get(PebbleProtocol.KEY_STATION_ID));
         final int capacity = intValue(data.get(PebbleProtocol.KEY_CAPACITY));
         final int destinationId = intValue(data.get(PebbleProtocol.KEY_DESTINATION_ID));
+        final int index = intValue(data.get(PebbleProtocol.KEY_INDEX));
+        final Point here = data.containsKey(PebbleProtocol.KEY_LATITUDE)
+                && data.containsKey(PebbleProtocol.KEY_LONGITUDE)
+                ? Point.from1E6(intValue(data.get(PebbleProtocol.KEY_LATITUDE)),
+                        intValue(data.get(PebbleProtocol.KEY_LONGITUDE))) : null;
         final PebbleDictionaryItem queryItem = data.get(PebbleProtocol.KEY_QUERY);
         final String query = queryItem instanceof PebbleDictionaryItem.Text
                 ? ((PebbleDictionaryItem.Text) queryItem).getValue() : null;
@@ -69,14 +75,14 @@ public class PebbleListenerService extends BaseJavaPebbleListenerService {
         final Context context = getApplicationContext();
         PebbleBridge.runInBackground(() -> {
             switch (request) {
-                case PebbleProtocol.REQUEST_NEAREST:
-                    PebbleBridge.send(PebbleStations.nearest(context, capacity));
+                case PebbleProtocol.REQUEST_NEARBY:
+                    PebbleBridge.send(PebbleStations.nearby(context, here, capacity));
                     break;
                 case PebbleProtocol.REQUEST_FAVORITES:
                     PebbleBridge.send(PebbleStations.favorites(context, capacity));
                     break;
                 case PebbleProtocol.REQUEST_DEPARTURES:
-                    PebbleBridge.send(PebbleStations.departuresOfFavorite(context, favoriteId, capacity));
+                    PebbleBridge.send(PebbleStations.departuresOfStation(context, stationId, capacity));
                     break;
                 case PebbleProtocol.REQUEST_NAVIGATION:
                     PebbleBridge.sendCurrentNavigation(context);
@@ -89,7 +95,21 @@ public class PebbleListenerService extends BaseJavaPebbleListenerService {
                     PebbleBridge.send(PebbleTrips.destinations(context, query, capacity));
                     break;
                 case PebbleProtocol.REQUEST_NAVIGATE:
-                    PebbleBridge.send(PebbleTrips.navigateToDestination(context, destinationId));
+                    PebbleBridge.send(PebbleTrips.navigateToDestination(context, destinationId, stationId, here));
+                    break;
+                case PebbleProtocol.REQUEST_JOURNEY:
+                    PebbleBridge.send(PebbleJourney.journey(context, index, capacity));
+                    break;
+                case PebbleProtocol.REQUEST_JOURNEY_NAVIGATE:
+                    PebbleBridge.send(PebbleJourney.navigate(context, index));
+                    break;
+                case PebbleProtocol.REQUEST_TRIP:
+                    PebbleBridge.sendCurrentTrip(context, capacity);
+                    break;
+                case PebbleProtocol.REQUEST_NAVIGATION_STOP:
+                    NavigationNotification.stopFromWatch(context);
+                    break;
+                case PebbleProtocol.REQUEST_LOCATION:
                     break;
                 default:
                     log.info("unknown pebble request {}", request);

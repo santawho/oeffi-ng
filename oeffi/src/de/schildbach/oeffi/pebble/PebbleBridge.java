@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import de.schildbach.oeffi.Application;
 import de.schildbach.oeffi.directions.navigation.NavigationNotification;
@@ -32,6 +33,7 @@ import de.schildbach.pte.dto.Trip;
 import io.rebble.pebblekit2.client.java.DefaultJavaPebbleSender;
 import io.rebble.pebblekit2.common.model.PebbleDictionaryItem;
 import io.rebble.pebblekit2.common.model.TimelinePin;
+import io.rebble.pebblekit2.common.model.TimelineResult;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,9 +88,19 @@ public final class PebbleBridge {
                 result -> log.debug("sent to pebble: {}", result));
     }
 
-    static void insertTimelinePin(final TimelinePin pin) {
-        sender().insertTimelinePin(PebbleProtocol.WATCHAPP_UUID, pin,
-                result -> log.info("pebble timeline pin {}: {}", pin.getId(), result));
+    static void insertTimelinePin(final TimelinePin pin, final Consumer<Boolean> listener) {
+        sender().insertTimelinePin(PebbleProtocol.WATCHAPP_UUID, pin, result -> {
+            log.info("pebble timeline pin {}: {}", pin.getId(), result);
+            listener.accept(TimelineResult.Success.INSTANCE.equals(result));
+        });
+    }
+
+    static void syncTimelineOfActiveNavigation(final Context context) {
+        runInBackground(() -> {
+            final NavigationNotification active = NavigationNotification.findActive(context);
+            if (active != null && active.getTrip() != null && isTimelineEnabled(context))
+                PebbleTimeline.sync(context, active.getTrip());
+        });
     }
 
     static void deleteTimelinePin(final String id) {
@@ -128,6 +140,20 @@ public final class PebbleBridge {
             send(PebbleNavigation.buildInactive());
         if (trip != null && isPebbleAppInstalled(context))
             runInBackground(() -> PebbleTimeline.end(trip));
+    }
+
+    /* Also tells the watch if there was nothing to stop, as it waits for this. */
+    public static void onNavigationStoppedFromWatch(final Context context, final Trip trip) {
+        send(PebbleNavigation.buildInactive());
+        if (trip != null)
+            runInBackground(() -> PebbleTimeline.end(trip));
+    }
+
+    static void sendCurrentTrip(final Context context, final int capacity) {
+        final NavigationNotification active = NavigationNotification.findActive(context);
+        send(active == null || active.getTrip() == null
+                ? PebbleNavigation.buildInactive()
+                : PebbleNavigation.buildTrip(context, active.getTrip(), capacity));
     }
 
     static void sendCurrentNavigation(final Context context) {

@@ -25,10 +25,16 @@ public final class PebbleProtocol {
     public static final UUID WATCHAPP_UUID = UUID.fromString("9bc709bb-a99d-46ca-8d64-1b1d2d205ee7");
 
     public static final int KEY_REQUEST = 1;
-    public static final int KEY_FAVORITE_ID = 2;
+    /* Favorites have positive ids, stations of the last nearby list negative ones; 0 is the current location. */
+    public static final int KEY_STATION_ID = 2;
     public static final int KEY_CAPACITY = 3;
     public static final int KEY_QUERY = 4;
     public static final int KEY_DESTINATION_ID = 5;
+    /* In millionths of a degree. The watch gets the location from the Pebble app, if it can. */
+    public static final int KEY_LATITUDE = 6;
+    public static final int KEY_LONGITUDE = 7;
+    /* Row of the last departures or of the last journey. */
+    public static final int KEY_INDEX = 8;
 
     public static final int KEY_REPLY = 10;
     public static final int KEY_TITLE = 11;
@@ -48,21 +54,31 @@ public final class PebbleProtocol {
     public static final int KEY_NAV_DESTINATION = 30;
     public static final int KEY_NAV_FLAGS = 31;
     public static final int KEY_VIBRATE = 32;
+    public static final int KEY_NAV_ARRIVAL = 33;
 
-    public static final int REQUEST_NEAREST = 1;
+    public static final int REQUEST_NEARBY = 1;
     public static final int REQUEST_FAVORITES = 2;
     public static final int REQUEST_DEPARTURES = 3;
     public static final int REQUEST_NAVIGATION = 4;
     public static final int REQUEST_NAVIGATION_REFRESH = 5;
     public static final int REQUEST_DESTINATIONS = 6;
     public static final int REQUEST_NAVIGATE = 7;
+    /* Answered by src/pkjs/index.js of the watch app. */
+    public static final int REQUEST_LOCATION = 8;
+    public static final int REQUEST_TRIP = 9;
+    public static final int REQUEST_NAVIGATION_STOP = 10;
+    public static final int REQUEST_JOURNEY = 11;
+    public static final int REQUEST_JOURNEY_NAVIGATE = 12;
 
     public static final int REPLY_DEPARTURES = 1;
-    public static final int REPLY_FAVORITES = 2;
+    public static final int REPLY_STATIONS = 2;
     public static final int REPLY_NAVIGATION = 3;
     public static final int REPLY_ERROR = 4;
     public static final int REPLY_DESTINATIONS = 5;
     public static final int REPLY_NAVIGATION_STARTING = 6;
+    public static final int REPLY_LOCATION = 7;
+    public static final int REPLY_TRIP = 8;
+    public static final int REPLY_JOURNEY = 9;
 
     public static final int DEPARTURE_FLAG_POSITION_CHANGED = 1;
     public static final int DEPARTURE_FLAG_PREDICTED = 2;
@@ -99,7 +115,11 @@ public final class PebbleProtocol {
         final StringBuilder b = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
             final char c = text.charAt(i);
-            b.append(c == FIELD_SEPARATOR || c == RECORD_SEPARATOR || c == '\n' || c == '\r' ? ' ' : c);
+            if (c == '\u200b' || c == '\u2060' || c == '\ufeff')
+                continue; // zero width
+            /* The fonts of the watch lack the special spaces, like the thin one in distances. */
+            b.append(c == FIELD_SEPARATOR || c == RECORD_SEPARATOR || c == '\n' || c == '\r'
+                    || Character.isSpaceChar(c) ? ' ' : c);
         }
         return truncate(b.toString().trim(), MAX_TEXT_BYTES);
     }

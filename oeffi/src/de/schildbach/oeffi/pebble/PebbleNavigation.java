@@ -20,7 +20,9 @@ package de.schildbach.oeffi.pebble;
 import static de.schildbach.oeffi.pebble.PebbleProtocol.*;
 
 import android.content.Context;
+import android.text.format.DateFormat;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -89,6 +91,9 @@ final class PebbleNavigation {
         final Trip.Public lastPublicLeg = trip.getLastPublicLeg();
         if (lastPublicLeg != null)
             putText(data, KEY_NAV_DESTINATION, lastPublicLeg.arrivalStop.location.uniqueShortName());
+        final Date arrival = trip.getLastArrivalTime();
+        if (arrival != null)
+            data.put(KEY_NAV_ARRIVAL, new PebbleDictionaryItem.Int32((int) (arrival.getTime() / 1000)));
 
         int flags = 0;
         if (r.nextEventTimeLeftCritical)
@@ -103,6 +108,39 @@ final class PebbleNavigation {
 
         if (vibrate != 0)
             data.put(KEY_VIBRATE, new PebbleDictionaryItem.UInt8(vibrate));
+        return data;
+    }
+
+    /* A record per leg: line, colors, direction, from, departure, to, arrival. Without a line, it is a walk of the
+     * minutes in the second field. */
+    static Map<Integer, PebbleDictionaryItem> buildTrip(final Context context, final Trip trip, final int capacity) {
+        final java.text.DateFormat timeFormat = DateFormat.getTimeFormat(context);
+        final RecordList items = new RecordList(capacity);
+        for (final Trip.Leg leg : trip.legs) {
+            final String item;
+            if (leg instanceof Trip.Public) {
+                final Trip.Public publicLeg = (Trip.Public) leg;
+                final Line line = publicLeg.line;
+                item = record(
+                        line.label != null && !line.label.isEmpty() ? line.label : "?",
+                        line.style != null ? color(line.style.foregroundColor) : "",
+                        line.style != null ? color(line.style.backgroundColor) : "",
+                        publicLeg.destination != null ? nonNull(publicLeg.destination.uniqueShortName()) : "",
+                        nonNull(publicLeg.departureStop.location.uniqueShortName()),
+                        PebbleTimeline.stopDetails(context, timeFormat, publicLeg.departureStop, true),
+                        nonNull(publicLeg.arrivalStop.location.uniqueShortName()),
+                        PebbleTimeline.stopDetails(context, timeFormat, publicLeg.arrivalStop, false));
+            } else if (leg instanceof Trip.Individual && ((Trip.Individual) leg).min > 0) {
+                item = record("", Integer.toString(((Trip.Individual) leg).min));
+            } else {
+                continue;
+            }
+            if (!items.add(item))
+                break;
+        }
+        final Map<Integer, PebbleDictionaryItem> data = new HashMap<>();
+        data.put(KEY_REPLY, new PebbleDictionaryItem.UInt8(REPLY_TRIP));
+        data.put(KEY_ITEMS, new PebbleDictionaryItem.Text(items.toString()));
         return data;
     }
 

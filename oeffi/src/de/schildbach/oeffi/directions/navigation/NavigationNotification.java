@@ -496,6 +496,16 @@ public class NavigationNotification {
         return true;
     }
 
+    public static void stopFromWatch(final Context context) {
+        final NavigationNotification navigationNotification = findActive(context);
+        NavigationAlarmManager.runOnHandlerThread(() -> {
+            if (navigationNotification != null)
+                navigationNotification.remove();
+            PebbleBridge.onNavigationStoppedFromWatch(context,
+                    navigationNotification != null ? navigationNotification.getTrip() : null);
+        });
+    }
+
     public static boolean refreshFromWatch(final Context context) {
         final NavigationNotification navigationNotification = findActive(context);
         if (navigationNotification == null)

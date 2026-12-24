@@ -31,13 +31,17 @@ import android.text.format.DateFormat;
 import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import de.schildbach.oeffi.Application;
 import de.schildbach.oeffi.R;
 import de.schildbach.oeffi.network.NetworkProviderFactory;
 import de.schildbach.oeffi.stations.FavoriteStationsProvider;
@@ -50,6 +54,7 @@ import de.schildbach.pte.dto.Departure;
 import de.schildbach.pte.dto.Line;
 import de.schildbach.pte.dto.Location;
 import de.schildbach.pte.dto.LocationType;
+import de.schildbach.pte.dto.NearbyLocationsResult;
 import de.schildbach.pte.dto.Point;
 import de.schildbach.pte.dto.Position;
 import de.schildbach.pte.dto.Product;
@@ -65,13 +70,17 @@ final class PebbleStations {
     private static final long LOCATION_MAX_AGE_MS = 10 * 60 * 1000;
     private static final long LOCATION_TIMEOUT_MS = 20 * 1000;
     private static final int MAX_DEPARTURES = 16;
+    private static final int MAX_NEARBY_STATIONS = 16;
 
     private static final Logger log = LoggerFactory.getLogger(PebbleStations.class);
+
+    private static List<Favorite> nearbyStations = Collections.emptyList();
 
     private PebbleStations() {
     }
 
-    private static final class Favorite {
+    /* A favorite, or a nearby station with a negative row id. */
+    static final class Favorite {
         final long rowId;
         final NetworkId networkId;
         final Location location;
@@ -137,49 +146,92 @@ final class PebbleStations {
         final List<Favorite> favorites = loadFavorites(context);
         if (favorites.isEmpty())
             return error(context.getString(R.string.nearest_favorite_station_widget_no_favorites));
+        return stationList(favorites, capacity);
+    }
+
+    private static Map<Integer, PebbleDictionaryItem> stationList(final List<Favorite> stations, final int capacity) {
         final RecordList items = new RecordList(capacity);
-        for (final Favorite favorite : favorites)
-            if (!items.add(record(Long.toString(favorite.rowId), favorite.displayName,
-                    favorite.place != null ? favorite.place : "")))
+        for (final Favorite station : stations) {
+            final String place = station.place != null ? station.place : "";
+            final String detail = station.distance >= 0
+                    ? (Formats.formatDistance(station.distance, false) + "  " + place).trim() : place;
+            if (!items.add(record(Long.toString(station.rowId), station.displayName, detail)))
                 break;
+        }
         final Map<Integer, PebbleDictionaryItem> data = new HashMap<>();
-        data.put(KEY_REPLY, new PebbleDictionaryItem.UInt8(REPLY_FAVORITES));
+        data.put(KEY_REPLY, new PebbleDictionaryItem.UInt8(REPLY_STATIONS));
         data.put(KEY_ITEMS, new PebbleDictionaryItem.Text(items.toString()));
         return data;
     }
 
-    static Map<Integer, PebbleDictionaryItem> departuresOfFavorite(final Context context, final long rowId,
-            final int capacity) {
-        for (final Favorite favorite : loadFavorites(context))
-            if (favorite.rowId == rowId)
-                return departures(context, favorite, capacity);
-        return error(context.getString(R.string.nearest_favorite_station_widget_no_favorites));
+    /* Returns null if there is no such station (anymore). */
+    static Favorite findStation(final Context context, final long id) {
+        final List<Favorite> stations;
+        if (id < 0) {
+            synchronized (PebbleStations.class) {
+                stations = nearbyStations;
+            }
+        } else {
+            stations = loadFavorites(context);
+        }
+        for (final Favorite station : stations)
+            if (station.rowId == id)
+                return station;
+        return null;
     }
 
-    static Map<Integer, PebbleDictionaryItem> nearest(final Context context, final int capacity) {
-        final List<Favorite> favorites = loadFavorites(context);
-        if (favorites.isEmpty())
-            return error(context.getString(R.string.nearest_favorite_station_widget_no_favorites));
+    static Map<Integer, PebbleDictionaryItem> departuresOfStation(final Context context, final long id,
+            final int capacity) {
+        final Favorite station = findStation(context, id);
+        if (station == null)
+            return error(context.getString(R.string.pebble_no_destinations));
+        return departures(context, station, capacity);
+    }
 
-        if (!hasLocationPermission(context))
-            return error(context.getString(R.string.pebble_no_location_permission));
-
-        final android.location.Location here = acquireLocation(context);
-        if (here == null)
-            return error(context.getString(R.string.acquire_location_timeout));
-
-        final Point herePoint = LocationHelper.locationToPoint(here);
-        Favorite nearest = null;
-        for (final Favorite favorite : favorites) {
-            if (favorite.location.coord == null)
-                continue;
-            favorite.distance = GeoUtils.distanceBetween(herePoint, favorite.location.coord).distanceInMeters;
-            if (nearest == null || favorite.distance < nearest.distance)
-                nearest = favorite;
+    static Map<Integer, PebbleDictionaryItem> nearby(
+            final Context context, final Point hereFromWatch, final int capacity) {
+        final Point herePoint;
+        if (hereFromWatch != null) {
+            herePoint = hereFromWatch;
+        } else {
+            if (!hasLocationPermission(context))
+                return error(context.getString(R.string.pebble_no_location_permission));
+            final android.location.Location here = acquireLocation(context);
+            if (here == null)
+                return error(context.getString(R.string.acquire_location_timeout));
+            herePoint = LocationHelper.locationToPoint(here);
         }
-        if (nearest == null)
-            return error(context.getString(R.string.acquire_location_timeout));
-        return departures(context, nearest, capacity);
+
+        final NetworkId network = Application.getInstance().prefsGetNetworkId(false);
+        final NearbyLocationsResult result;
+        try {
+            result = NetworkProviderFactory.provider(network).queryNearbyLocations(
+                    EnumSet.of(LocationType.STATION), new Location(LocationType.COORD, null, herePoint),
+                    NetworkProvider.EquivalentStationsMode.META_IF_SAME_NAME, 0, MAX_NEARBY_STATIONS, null);
+        } catch (final Exception x) {
+            log.info("could not query nearby stations", x);
+            return error(context.getString(R.string.nearest_favorite_station_widget_error_exception, x.getMessage()));
+        }
+
+        final List<Favorite> stations = new ArrayList<>();
+        if (result.status == NearbyLocationsResult.Status.OK) {
+            for (final Location location : result.locations) {
+                if (location.type != LocationType.STATION || !location.hasId())
+                    continue;
+                final Favorite station = new Favorite(-1 - stations.size(), network, location, null);
+                if (location.coord != null)
+                    station.distance = GeoUtils.distanceBetween(herePoint, location.coord).distanceInMeters;
+                stations.add(station);
+            }
+        }
+        if (stations.isEmpty())
+            return error(context.getString(R.string.pebble_no_nearby_stations));
+        stations.sort((a, b) -> Float.compare(
+                a.distance >= 0 ? a.distance : Float.MAX_VALUE, b.distance >= 0 ? b.distance : Float.MAX_VALUE));
+        synchronized (PebbleStations.class) {
+            nearbyStations = stations;
+        }
+        return stationList(stations, capacity);
     }
 
     static boolean hasLocationPermission(final Context context) {
@@ -239,18 +291,24 @@ final class PebbleStations {
             return error(context.getString(QueryDeparturesRunnable.statusMsgResId(result.status)));
 
         final List<Departure> departures = new ArrayList<>();
-        for (final StationDepartures stationDepartures : result.stationDepartures)
-            departures.addAll(stationDepartures.getNonCancelledDepartures());
+        final Map<Departure, Location> locations = new IdentityHashMap<>();
+        for (final StationDepartures stationDepartures : result.stationDepartures) {
+            for (final Departure departure : stationDepartures.getNonCancelledDepartures()) {
+                departures.add(departure);
+                locations.put(departure, stationDepartures.location);
+            }
+        }
         departures.sort((a, b) -> Long.compare(time(a), time(b)));
 
         final java.text.DateFormat timeFormat = DateFormat.getTimeFormat(context);
         final RecordList items = new RecordList(capacity);
-        int count = 0;
+        final List<PebbleJourney.Boarding> boardings = new ArrayList<>();
         for (final Departure departure : departures) {
-            if (count >= MAX_DEPARTURES || !items.add(departureRecord(departure, timeFormat)))
+            if (boardings.size() >= MAX_DEPARTURES || !items.add(departureRecord(departure, timeFormat)))
                 break;
-            count++;
+            boardings.add(new PebbleJourney.Boarding(favorite.networkId, locations.get(departure), departure));
         }
+        PebbleJourney.setBoardings(boardings);
 
         final Map<Integer, PebbleDictionaryItem> data = new HashMap<>();
         data.put(KEY_REPLY, new PebbleDictionaryItem.UInt8(REPLY_DEPARTURES));
@@ -267,7 +325,7 @@ final class PebbleStations {
         return data;
     }
 
-    private static long time(final Departure departure) {
+    static long time(final Departure departure) {
         if (departure.predictedTime != null)
             return departure.predictedTime.getTime();
         if (departure.plannedTime != null)

@@ -396,9 +396,12 @@
     <string name="pebble_timeline_title">Pebble timeline</string>
     <string name="pebble_timeline_summary">Adds the departures and the arrival of the navigated trip to the timeline of a connected Pebble watch</string>
     <string name="pebble_no_destinations">No matching stop or place found.</string>
+    <string name="pebble_no_nearby_stations">No stations found nearby.</string>
+    <string name="pebble_no_journey">No details for this departure.</string>
     <string name="pebble_no_trip">No upcoming connection found.</string>
     <string name="pebble_no_exact_alarms">Allow exact alarms for Öffi NG to start navigation.</string>
-    <string name="pebble_no_location_permission_navigation">Allow location access for Öffi NG to plan from where you are.</string>
-    <string name="pebble_no_location_permission">Allow location access for Öffi NG to find the nearest favorite station.</string>
+    <string name="pebble_no_notification_permission">Allow notifications for Öffi NG to start navigation.</string>
+    <string name="pebble_no_location_permission_navigation">Allow location access for the Pebble app to plan from where you are.</string>
+    <string name="pebble_no_location_permission">Allow location access for the Pebble app to find stations nearby.</string>
 
 </resources>

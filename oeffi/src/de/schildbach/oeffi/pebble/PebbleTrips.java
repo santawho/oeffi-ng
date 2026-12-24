@@ -19,7 +19,11 @@ package de.schildbach.oeffi.pebble;
 
 import static de.schildbach.oeffi.pebble.PebbleProtocol.*;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
+
+import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +41,7 @@ import de.schildbach.oeffi.util.LocationHelper;
 import de.schildbach.pte.NetworkId;
 import de.schildbach.pte.dto.Location;
 import de.schildbach.pte.dto.LocationType;
+import de.schildbach.pte.dto.Point;
 import de.schildbach.pte.dto.QueryTripsResult;
 import de.schildbach.pte.dto.SuggestLocationsResult;
 import de.schildbach.pte.dto.Trip;
@@ -97,7 +102,8 @@ final class PebbleTrips {
         return data;
     }
 
-    static Map<Integer, PebbleDictionaryItem> navigateToDestination(final Context context, final int index) {
+    static Map<Integer, PebbleDictionaryItem> navigateToDestination(
+            final Context context, final int index, final long originId, final Point here) {
         final NetworkId network;
         final Location to;
         synchronized (PebbleTrips.class) {
@@ -106,18 +112,31 @@ final class PebbleTrips {
             network = destinationsNetwork;
             to = destinations.get(index);
         }
-        return navigate(context, network, to);
+        return navigate(context, network, originId, here, to);
     }
 
     /* Returns a reply only for errors; on success the navigation update itself reaches the watch. */
     private static Map<Integer, PebbleDictionaryItem> navigate(
-            final Context context, final NetworkId network, final Location to) {
-        if (!PebbleStations.hasLocationPermission(context))
-            return PebbleStations.error(context.getString(R.string.pebble_no_location_permission_navigation));
-        final android.location.Location here = PebbleStations.acquireLocation(context);
-        if (here == null)
-            return PebbleStations.error(context.getString(R.string.acquire_location_timeout));
-        final Location from = new Location(LocationType.COORD, null, LocationHelper.locationToPoint(here));
+            final Context context, final NetworkId network, final long originId, final Point hereFromWatch,
+            final Location to) {
+        if (!hasNotificationPermission(context))
+            return PebbleStations.error(context.getString(R.string.pebble_no_notification_permission));
+        final Location from;
+        if (originId != 0) {
+            final PebbleStations.Favorite origin = PebbleStations.findStation(context, originId);
+            if (origin == null || origin.networkId != network)
+                return PebbleStations.error(context.getString(R.string.pebble_no_destinations));
+            from = origin.location;
+        } else if (hereFromWatch != null) {
+            from = new Location(LocationType.COORD, null, hereFromWatch);
+        } else {
+            if (!PebbleStations.hasLocationPermission(context))
+                return PebbleStations.error(context.getString(R.string.pebble_no_location_permission_navigation));
+            final android.location.Location here = PebbleStations.acquireLocation(context);
+            if (here == null)
+                return PebbleStations.error(context.getString(R.string.acquire_location_timeout));
+            from = new Location(LocationType.COORD, null, LocationHelper.locationToPoint(here));
+        }
 
         final QueryTripsResult result;
         try {
@@ -132,6 +151,19 @@ final class PebbleTrips {
         if (trip == null)
             return PebbleStations.error(context.getString(R.string.pebble_no_trip));
 
+        return start(context, network, trip);
+    }
+
+    /* The notification holds the state of the navigation, so without it the watch would be told there is none. */
+    private static boolean hasNotificationPermission(final Context context) {
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static Map<Integer, PebbleDictionaryItem> start(
+            final Context context, final NetworkId network, final Trip trip) {
+        if (!hasNotificationPermission(context))
+            return PebbleStations.error(context.getString(R.string.pebble_no_notification_permission));
         if (!NavigationNotification.startHeadless(context, network, trip))
             return PebbleStations.error(context.getString(R.string.pebble_no_exact_alarms));
         final Map<Integer, PebbleDictionaryItem> data = new HashMap<>();

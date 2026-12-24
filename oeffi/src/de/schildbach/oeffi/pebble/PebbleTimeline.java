@@ -19,6 +19,8 @@ package de.schildbach.oeffi.pebble;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.format.DateFormat;
 
 import org.json.JSONException;
@@ -53,8 +55,13 @@ final class PebbleTimeline {
     private static final String PREFS_KEY_PINS = "pebble_timeline_pins";
     private static final String ICON = "app://images/TRANSIT";
     private static final String OEFFI_GREEN = "#40A33F";
+    private static final long RETRY_DELAY_MS = 15 * 1000;
+    private static final int MAX_RETRIES = 8;
 
     private static final Logger log = LoggerFactory.getLogger(PebbleTimeline.class);
+
+    private static boolean retryScheduled;
+    private static int retries;
 
     private PebbleTimeline() {
     }
@@ -85,11 +92,11 @@ final class PebbleTimeline {
         for (final Pin pin : pins) {
             wanted.add(pin.id);
             final JSONObject entry = stored.optJSONObject(pin.id);
-            if (entry != null && pin.signature.equals(entry.optString("s")))
+            if (entry != null && entry.optBoolean("ok") && pin.signature.equals(entry.optString("s")))
                 continue;
-            PebbleBridge.insertTimelinePin(pin.pin);
+            PebbleBridge.insertTimelinePin(pin.pin, success -> onInserted(context, pin, success));
             try {
-                stored.put(pin.id, new JSONObject().put("s", pin.signature).put("t", pin.time));
+                stored.put(pin.id, new JSONObject().put("s", pin.signature).put("t", pin.time).put("ok", false));
             } catch (final JSONException x) {
                 throw new RuntimeException(x);
             }
@@ -106,6 +113,38 @@ final class PebbleTimeline {
             stored.remove(id);
         }
         saveStored(stored);
+    }
+
+    private static synchronized void onInserted(final Context context, final Pin pin, final boolean success) {
+        if (!success) {
+            scheduleRetry(context);
+            return;
+        }
+        retries = 0;
+        final JSONObject stored = loadStored();
+        final JSONObject entry = stored.optJSONObject(pin.id);
+        if (entry == null || !pin.signature.equals(entry.optString("s")))
+            return;
+        try {
+            entry.put("ok", true);
+        } catch (final JSONException x) {
+            throw new RuntimeException(x);
+        }
+        saveStored(stored);
+    }
+
+    /* The Pebble app refuses the first pins while it asks the user for permission to add them. */
+    private static void scheduleRetry(final Context context) {
+        if (retryScheduled || retries >= MAX_RETRIES)
+            return;
+        retryScheduled = true;
+        retries++;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            synchronized (PebbleTimeline.class) {
+                retryScheduled = false;
+            }
+            PebbleBridge.syncTimelineOfActiveNavigation(context);
+        }, RETRY_DELAY_MS);
     }
 
     /* Pins of a stopped navigation that still lie ahead are removed; pins in the past stay as history. */
@@ -189,7 +228,7 @@ final class PebbleTimeline {
         return pins;
     }
 
-    private static String stopDetails(
+    static String stopDetails(
             final Context context,
             final java.text.DateFormat timeFormat,
             final Stop stop,
