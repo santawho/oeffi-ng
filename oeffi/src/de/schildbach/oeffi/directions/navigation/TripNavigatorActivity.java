@@ -520,6 +520,11 @@ public class TripNavigatorActivity extends TripDetailsActivity {
             final TripRenderer.LegContainer legC,
             final boolean alarmIsForDeparture) {
         final ImageButton bellButton = row.findViewById(bellResId);
+        if (legC == null) {
+            // final walk, no public leg left to set an alarm for
+            bellButton.setVisibility(View.GONE);
+            return;
+        }
 
         bellButton.setVisibility(View.VISIBLE);
         bellButton.setOnClickListener(v -> {
@@ -527,17 +532,10 @@ public class TripNavigatorActivity extends TripDetailsActivity {
                     legC, alarmIsForDeparture, getIntent(), this::updateGUI);
         });
 
-        final boolean isAlarmActive;
-        if (legC != null) {
-            final TravelAlarmManager.TravelAlarmState travelAlarmState =
-                    new TravelAlarmManager(this)
-                            .new TravelAlarmState(legC, alarmIsForDeparture, guiUpdateNavigationNotification);
-            isAlarmActive = travelAlarmState.isAlarmActive;
-        } else {
-            isAlarmActive = false;
-        }
-
-        setupBellButton(bellButton, isAlarmActive);
+        final TravelAlarmManager.TravelAlarmState travelAlarmState =
+                new TravelAlarmManager(this)
+                        .new TravelAlarmState(legC, alarmIsForDeparture, guiUpdateNavigationNotification);
+        setupBellButton(bellButton, travelAlarmState.isAlarmActive);
     }
 
     @Override
@@ -560,6 +558,11 @@ public class TripNavigatorActivity extends TripDetailsActivity {
             alarmIsForDeparture = true;
             legContainer = currentLeg.transferTo;
         }
+        if (legContainer == null) {
+            // final walk, no public leg left to set an alarm for
+            alarmView.setVisibility(View.GONE);
+            return;
+        }
 
         alarmView.setVisibility(View.VISIBLE);
         alarmView.setOnClickListener(v -> {
@@ -568,19 +571,12 @@ public class TripNavigatorActivity extends TripDetailsActivity {
                     getIntent(), this::updateGUI);
         });
 
-        final long alarmAtMs;
-        final boolean isAlarmActive;
-        if (legContainer != null) {
-            final TravelAlarmManager.TravelAlarmState travelAlarmState =
-                    new TravelAlarmManager(this).new TravelAlarmState(
-                            legContainer, alarmIsForDeparture,
-                            guiUpdateNavigationNotification);
-            alarmAtMs = travelAlarmState.currentTravelAlarmAtMs;
-            isAlarmActive = travelAlarmState.isAlarmActive;
-        } else {
-            alarmAtMs = 0;
-            isAlarmActive = false;
-        }
+        final TravelAlarmManager.TravelAlarmState travelAlarmState =
+                new TravelAlarmManager(this).new TravelAlarmState(
+                        legContainer, alarmIsForDeparture,
+                        guiUpdateNavigationNotification);
+        final long alarmAtMs = travelAlarmState.currentTravelAlarmAtMs;
+        final boolean isAlarmActive = travelAlarmState.isAlarmActive;
 
         final long now = System.currentTimeMillis();
 
