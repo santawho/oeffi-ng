@@ -2,7 +2,7 @@
 
 A watch app for [Öffi NG](../README.md): public transport departures and trip navigation on your Pebble.
 
-Öffi NG on your Android phone does all the work and sends the results to the watch through PebbleKit Android. The watch app needs no JavaScript and no internet access of its own.
+Öffi NG on your Android phone does all the work and sends the results to the watch through PebbleKit Android. The watch app needs no internet access of its own; a small script in the Pebble phone app (`src/pkjs/index.js`) gives it the location of the phone.
 
 <p>
   <img src="screenshots/menu.png" alt="Main menu" width="200">
@@ -17,13 +17,14 @@ A watch app for [Öffi NG](../README.md): public transport departures and trip n
 
 ## Features
 
-* **Navigation** follows the trip Öffi NG is navigating, with a live countdown to the next event, the line, platform and transfer, and vibrations for reminders and alarms. Öffi NG opens the watch app on alerts.
-* **Navigate to** asks for a destination by voice, lets you pick the matching stop or place, and starts navigation from where you are. Only on watches with a microphone.
-* **Nearby** shows the departures of the favorite station closest to you.
+* **Navigation** follows the trip Öffi NG is navigating, with a live countdown to the next event, the line, platform and transfer, and vibrations for reminders and alarms. Öffi NG opens the watch app on alerts. Select opens a menu to see the whole trip, refresh or end the navigation.
+* **Navigate to** asks for a destination by voice, lets you pick the matching stop or place, and starts navigation from where you are, or from a station if chosen on its departures. Only on watches with a microphone.
+* **Nearby** lists the stations around you with their distance and departures.
 * **Favorites** lists your favorite stations and their departures.
+* **Departures** open the next stops of the line; selecting a stop twice navigates there with this departure. A long press on select refreshes the departures.
 * **Timeline** pins for every leg of a navigated trip and for the arrival.
 
-Runs on aplite, basalt, chalk, diorite, emery, flint and gabbro. On the Watchy, which runs the flint build, the app uses the full 200x200 display (see `src/c/watchy.c`).
+Runs on basalt, chalk, diorite, emery, flint and gabbro. On the Watchy, which runs the flint build, the app uses the full 200x200 display (see `src/c/watchy.c`).
 
 ## Requirements
 

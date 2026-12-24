@@ -11,9 +11,8 @@
     "displayName": "Öffi NG",
     "uuid": "9bc709bb-a99d-46ca-8d64-1b1d2d205ee7",
     "sdkVersion": "3",
-    "enableMultiJS": false,
+    "enableMultiJS": true,
     "targetPlatforms": [
-      "aplite",
       "basalt",
       "chalk",
       "diorite",
@@ -24,7 +23,9 @@
     "watchapp": {
       "watchface": false
     },
-    "capabilities": [],
+    "capabilities": [
+      "location"
+    ],
     "messageKeys": [],
     "companionApp": {
       "android": {

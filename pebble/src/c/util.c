@@ -133,6 +133,10 @@ bool is_large_display(void) {
   return s_display_width >= 200;
 }
 
+void format_clock(char *buffer, size_t size, time_t time) {
+  strftime(buffer, size, clock_is_24h_style() ? "%H:%M" : "%I:%M %p", localtime(&time));
+}
+
 void format_countdown(char *buffer, size_t size, time_t event_time) {
   int32_t left = (int32_t)(event_time - time(NULL)) + 5;
   bool negative = left < 0;

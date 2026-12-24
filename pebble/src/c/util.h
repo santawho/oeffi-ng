@@ -18,6 +18,7 @@ void draw_line_badge(GContext *ctx, GRect box, const char *label,
 
 void display_init(Window *window);
 bool is_large_display(void);
+void format_clock(char *buffer, size_t size, time_t time);
 void format_countdown(char *buffer, size_t size, time_t event_time);
 
 typedef void (*TickCallback)(void);

@@ -1,5 +1,7 @@
 #include "board_window.h"
 #include "comm.h"
+#include "destination_window.h"
+#include "journey_window.h"
 #include "protocol.h"
 #include "util.h"
 
@@ -29,14 +31,18 @@ static Window *s_window;
 static MenuLayer *s_menu_layer;
 static TextLayer *s_status_layer;
 
-static int s_request;
-static int32_t s_favorite_id;
+static int32_t s_station_id;
 static char s_title[64];
 static char s_subtitle[64];
 static char s_status[160];
 static char s_items[ITEMS_CAPACITY + 1];
 static Departure s_departures[MAX_DEPARTURES];
 static int s_count;
+
+/* The first row starts a navigation from this station, on watches that can ask for the destination. */
+static int first_departure_row(void) {
+  return destination_window_available() ? 1 : 0;
+}
 
 static int16_t row_height(void) {
   return is_large_display() ? 58 : 46;
@@ -82,6 +88,8 @@ static void reply_handler(int reply, DictionaryIterator *iter, const char *error
     if (s_count == 0) {
       show_status(_("No departures"));
     } else {
+      menu_layer_set_selected_index(s_menu_layer, MenuIndex(0, first_departure_row()),
+                                    MenuRowAlignCenter, false);
       show_list();
     }
   } else if (reply == REPLY_ERROR) {
@@ -99,11 +107,11 @@ static void reply_handler(int reply, DictionaryIterator *iter, const char *error
 
 static void request(void) {
   show_status(_("Loading..."));
-  comm_request(s_request, s_favorite_id);
+  comm_request(REQUEST_DEPARTURES, s_station_id);
 }
 
 static uint16_t get_num_rows(MenuLayer *menu_layer, uint16_t section, void *context) {
-  return s_count;
+  return s_count > 0 ? s_count + first_departure_row() : 0;
 }
 
 static int16_t get_header_height(MenuLayer *menu_layer, uint16_t section, void *context) {
@@ -111,7 +119,7 @@ static int16_t get_header_height(MenuLayer *menu_layer, uint16_t section, void *
 }
 
 static int16_t get_cell_height(MenuLayer *menu_layer, MenuIndex *index, void *context) {
-  return row_height();
+  return index->row < first_departure_row() ? (is_large_display() ? 38 : 30) : row_height();
 }
 
 static void draw_header(GContext *ctx, const Layer *cell_layer, uint16_t section, void *context) {
@@ -136,11 +144,29 @@ static void draw_header(GContext *ctx, const Layer *cell_layer, uint16_t section
                      GTextOverflowModeTrailingEllipsis, alignment, NULL);
 }
 
+static void draw_navigate_row(GContext *ctx, const Layer *cell_layer) {
+  GRect bounds = layer_get_bounds(cell_layer);
+  bool large = is_large_display();
+  int16_t inset = horizontal_inset() + 2;
+  int16_t text_h = large ? 28 : 22;
+  graphics_context_set_text_color(ctx, menu_cell_layer_is_highlighted(cell_layer) ? GColorWhite : GColorBlack);
+  graphics_draw_text(ctx, _("Navigate from here"),
+                     fonts_get_system_font(large ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_18_BOLD),
+                     GRect(inset, (bounds.size.h - text_h) / 2 - 2, bounds.size.w - 2 * inset, text_h),
+                     GTextOverflowModeTrailingEllipsis,
+                     PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft), NULL);
+}
+
 static void draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *index, void *context) {
-  if (index->row >= s_count) {
+  int row = index->row - first_departure_row();
+  if (row < 0) {
+    draw_navigate_row(ctx, cell_layer);
     return;
   }
-  const Departure *d = &s_departures[index->row];
+  if (row >= s_count) {
+    return;
+  }
+  const Departure *d = &s_departures[row];
   GRect bounds = layer_get_bounds(cell_layer);
   bool highlighted = menu_cell_layer_is_highlighted(cell_layer);
   bool large = is_large_display();
@@ -210,7 +236,24 @@ static void draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *index, v
 }
 
 static void select_click(MenuLayer *menu_layer, MenuIndex *index, void *context) {
+  if (index->row < first_departure_row()) {
+    destination_window_push(s_station_id);
+  } else {
+    journey_window_push(index->row - first_departure_row());
+  }
+}
+
+static void select_long_click(MenuLayer *menu_layer, MenuIndex *index, void *context) {
+  vibes_short_pulse();
   request();
+}
+
+static void window_appear(Window *window) {
+  comm_set_reply_handler(reply_handler);
+}
+
+static void window_disappear(Window *window) {
+  comm_clear_reply_handler(reply_handler);
 }
 
 static void minute_tick(void) {
@@ -231,6 +274,7 @@ static void window_load(Window *window) {
     .draw_header = draw_header,
     .draw_row = draw_row,
     .select_click = select_click,
+    .select_long_click = select_long_click,
   });
   menu_layer_set_highlight_colors(s_menu_layer, PBL_IF_COLOR_ELSE(GColorMayGreen, GColorBlack), GColorWhite);
   menu_layer_set_click_config_onto_window(s_menu_layer, window);
@@ -259,12 +303,11 @@ static void window_unload(Window *window) {
   s_window = NULL;
 }
 
-void board_window_push(int request_type, int32_t favorite_id, const char *title) {
+void board_window_push(int32_t station_id, const char *title) {
   if (s_window) {
     window_stack_remove(s_window, false);
   }
-  s_request = request_type;
-  s_favorite_id = favorite_id;
+  s_station_id = station_id;
   snprintf(s_title, sizeof(s_title), "%s", title ? title : "");
   s_subtitle[0] = '\0';
   s_count = 0;
@@ -272,6 +315,8 @@ void board_window_push(int request_type, int32_t favorite_id, const char *title)
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers) {
     .load = window_load,
+    .appear = window_appear,
+    .disappear = window_disappear,
     .unload = window_unload,
   });
   window_stack_push(s_window, true);

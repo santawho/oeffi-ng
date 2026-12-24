@@ -1,5 +1,7 @@
 #include "nav_window.h"
 #include "comm.h"
+#include "destination_window.h"
+#include "nav_menu_window.h"
 #include "protocol.h"
 #include "util.h"
 
@@ -19,6 +21,7 @@ enum {
 typedef struct {
   bool active;
   time_t time;
+  time_t arrival;
   int flags;
   char action[96];
   char next_action[96];
@@ -33,14 +36,18 @@ typedef struct {
 
 static NavState s_state;
 static bool s_open_when_active;
+static bool s_starting;
+static bool s_stopping;
 static NavigationChangedCallback s_changed;
 
 static Window *s_window;
 static ScrollLayer *s_scroll_layer;
 static TextLayer *s_layers[L_COUNT];
 static Layer *s_line_layer;
+static Layer *s_menu_dot_layer;
 
 static char s_countdown_text[24];
+static char s_explain_text[40];
 static char s_positions_text[64];
 static char s_transfer_text[64];
 static char s_next_text[200];
@@ -98,8 +105,25 @@ static void line_layer_update(Layer *layer, GContext *ctx) {
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 
+/* Shows that select opens a menu, like the system does. */
+static void menu_dot_update(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_circle(ctx, GPoint(bounds.size.w, bounds.size.h / 2), bounds.size.w - 1);
+}
+
 static void compose_texts(void) {
   char buffer[64];
+  if (!s_state.active) {
+    snprintf(s_explain_text, sizeof(s_explain_text), "%s",
+             destination_window_available() ? _("Select: Navigate to") : "");
+  } else if (s_state.time) {
+    char clock[12];
+    format_clock(clock, sizeof(clock), s_state.time);
+    snprintf(s_explain_text, sizeof(s_explain_text), "%s  %s", clock, s_state.explain);
+  } else {
+    snprintf(s_explain_text, sizeof(s_explain_text), "%s", s_state.explain);
+  }
   snprintf(buffer, sizeof(buffer), "%s", s_state.positions);
   char *fields[3];
   split_fields(buffer, fields, 3);
@@ -133,7 +157,12 @@ static void compose_texts(void) {
   }
 
   if (s_state.destination[0]) {
-    snprintf(s_destination_text, sizeof(s_destination_text), "%s: %s", _("Destination"), s_state.destination);
+    char arrival[12] = "";
+    if (s_state.arrival) {
+      format_clock(arrival, sizeof(arrival), s_state.arrival);
+    }
+    snprintf(s_destination_text, sizeof(s_destination_text), "%s: %s  %s", _("Destination"), arrival,
+             s_state.destination);
   } else {
     s_destination_text[0] = '\0';
   }
@@ -188,7 +217,7 @@ static void layout(void) {
 
   int16_t y = PBL_IF_ROUND_ELSE(is_large_display() ? 24 : 16, 0);
   y = place(s_layers[L_COUNTDOWN], s_countdown_text, y, width);
-  y = place(s_layers[L_EXPLAIN], s_state.active ? s_state.explain : "", y - 6, width);
+  y = place(s_layers[L_EXPLAIN], s_explain_text, y - 6, width);
   y = place(s_layers[L_ACTION], s_state.active ? s_state.action : "", y, width);
   y = place(s_layers[L_TARGET], s_state.active ? s_state.target : "", y - 4, width);
 
@@ -212,8 +241,11 @@ static void layout(void) {
 }
 
 static void select_handler(ClickRecognizerRef recognizer, void *context) {
-  comm_request(REQUEST_NAVIGATION_REFRESH, 0);
-  vibes_short_pulse();
+  if (s_state.active) {
+    nav_menu_window_push();
+  } else {
+    destination_window_push(0);
+  }
 }
 
 static void click_config_provider(void *context) {
@@ -257,6 +289,11 @@ static void window_load(Window *window) {
   s_layers[L_WARNING] = create_text_layer(content, large ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_14_BOLD);
   s_layers[L_DESTINATION] = create_text_layer(content, large ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_14);
 
+  int16_t dot = 7;
+  s_menu_dot_layer = layer_create(GRect(bounds.size.w - dot, bounds.size.h / 2 - dot, dot, 2 * dot));
+  layer_set_update_proc(s_menu_dot_layer, menu_dot_update);
+  layer_add_child(root, s_menu_dot_layer);
+
   layout();
   ticks_set_second_callback(second_tick);
   comm_request(REQUEST_NAVIGATION, 0);
@@ -269,6 +306,7 @@ static void window_unload(Window *window) {
     s_layers[i] = NULL;
   }
   layer_destroy(s_line_layer);
+  layer_destroy(s_menu_dot_layer);
   scroll_layer_destroy(s_scroll_layer);
   window_destroy(s_window);
   s_window = NULL;
@@ -312,6 +350,7 @@ void nav_handle_message(DictionaryIterator *iter) {
   state.active = tuple_int(dict_find(iter, KEY_NAV_ACTIVE)) != 0;
   if (state.active) {
     state.time = (time_t)tuple_int(dict_find(iter, KEY_NAV_TIME));
+    state.arrival = (time_t)tuple_int(dict_find(iter, KEY_NAV_ARRIVAL));
     state.flags = tuple_int(dict_find(iter, KEY_NAV_FLAGS));
     tuple_copy_text(dict_find(iter, KEY_NAV_ACTION), state.action, sizeof(state.action));
     tuple_copy_text(dict_find(iter, KEY_NAV_NEXT_ACTION), state.next_action, sizeof(state.next_action));
@@ -330,7 +369,17 @@ void nav_handle_message(DictionaryIterator *iter) {
 
   bool open = state.active && (s_open_when_active || level != 0);
   s_open_when_active = false;
-  if (open && !s_window) {
+  /* A navigation started from an open navigation window has to get back to its front. */
+  bool started = state.active && s_starting;
+  s_starting = s_starting && !state.active;
+  if (!state.active && s_stopping) {
+    s_stopping = false;
+    nav_menu_window_remove();
+    if (s_window) {
+      window_stack_remove(s_window, true);
+    }
+    vibes_short_pulse();
+  } else if (open && (!s_window || started)) {
     nav_window_push();
   } else {
     layout();
@@ -349,6 +398,12 @@ void nav_init(bool open_when_active, NavigationChangedCallback changed) {
   s_changed = changed;
 }
 
+void nav_expect_stop(void) {
+  s_stopping = true;
+}
+
 void nav_expect_start(void) {
+  s_starting = true;
+  s_stopping = false;
   s_open_when_active = true;
 }

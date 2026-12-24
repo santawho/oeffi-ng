@@ -4,6 +4,7 @@
 
 #define REPLY_TIMEOUT_MS 45000
 #define RETRY_DELAY_MS 500
+#define LOCATION_TIMEOUT_MS 12000
 
 static NavigationHandler s_navigation_handler;
 static ReplyHandler s_reply_handler;
@@ -14,7 +15,11 @@ static AppTimer *s_retry_timer;
 
 typedef struct {
   int request;
-  int32_t favorite_id;
+  int32_t id;
+  int32_t origin_id;
+  bool located;
+  int32_t latitude;
+  int32_t longitude;
 } Request;
 
 static bool s_sending;
@@ -22,9 +27,24 @@ static Request s_queue[QUEUE_SIZE];
 static int s_queue_length;
 static Request s_in_flight;
 static int s_retries;
+/* Waits for the location of the phone before it is sent. */
+static Request s_waiting;
+static AppTimer *s_location_timer;
 #if defined(PBL_MICROPHONE)
 static char s_query[QUERY_SIZE];
 #endif
+
+static void stop_waiting(void) {
+  if (s_location_timer) {
+    app_timer_cancel(s_location_timer);
+    s_location_timer = NULL;
+  }
+}
+
+static bool needs_location(const Request *request) {
+  return request->request == REQUEST_NEARBY
+      || (request->request == REQUEST_NAVIGATE && request->origin_id == 0);
+}
 
 static bool is_navigation_request(int request) {
   return request == REQUEST_NAVIGATION || request == REQUEST_NAVIGATION_REFRESH;
@@ -53,6 +73,7 @@ static void enqueue(Request request, bool front) {
 }
 
 static void fail(const char *message) {
+  stop_waiting();
   if (s_timeout_timer) {
     app_timer_cancel(s_timeout_timer);
     s_timeout_timer = NULL;
@@ -79,13 +100,20 @@ static void send_queued(void) {
   dict_write_uint8(iter, KEY_REQUEST, (uint8_t)next.request);
   dict_write_uint16(iter, KEY_CAPACITY, ITEMS_CAPACITY);
   if (next.request == REQUEST_DEPARTURES) {
-    dict_write_int32(iter, KEY_FAVORITE_ID, next.favorite_id);
+    dict_write_int32(iter, KEY_STATION_ID, next.id);
   } else if (next.request == REQUEST_NAVIGATE) {
-    dict_write_int32(iter, KEY_DESTINATION_ID, next.favorite_id);
+    dict_write_int32(iter, KEY_DESTINATION_ID, next.id);
+    dict_write_int32(iter, KEY_STATION_ID, next.origin_id);
+  } else if (next.request == REQUEST_JOURNEY || next.request == REQUEST_JOURNEY_NAVIGATE) {
+    dict_write_int32(iter, KEY_INDEX, next.id);
 #if defined(PBL_MICROPHONE)
   } else if (next.request == REQUEST_DESTINATIONS) {
     dict_write_cstring(iter, KEY_QUERY, s_query);
 #endif
+  }
+  if (next.located) {
+    dict_write_int32(iter, KEY_LATITUDE, next.latitude);
+    dict_write_int32(iter, KEY_LONGITUDE, next.longitude);
   }
   if (app_message_outbox_send() == APP_MSG_OK) {
     s_sending = true;
@@ -93,6 +121,34 @@ static void send_queued(void) {
     s_queue_length--;
     memmove(&s_queue[0], &s_queue[1], sizeof(Request) * s_queue_length);
   }
+}
+
+static void send_waiting(void) {
+  enqueue(s_waiting, false);
+  if (!s_retry_timer) {
+    send_queued();
+  }
+}
+
+/* Without a location from the Pebble app, Öffi NG tries to find it. */
+static void location_timeout_callback(void *context) {
+  s_location_timer = NULL;
+  send_waiting();
+}
+
+static void location_received(DictionaryIterator *iter) {
+  if (!s_location_timer) {
+    return;
+  }
+  stop_waiting();
+  Tuple *latitude = dict_find(iter, KEY_LATITUDE);
+  Tuple *longitude = dict_find(iter, KEY_LONGITUDE);
+  if (latitude && longitude) {
+    s_waiting.located = true;
+    s_waiting.latitude = tuple_int(latitude);
+    s_waiting.longitude = tuple_int(longitude);
+  }
+  send_waiting();
 }
 
 static void retry_callback(void *context) {
@@ -135,6 +191,10 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     }
     return;
   }
+  if (type == REPLY_LOCATION) {
+    location_received(iter);
+    return;
+  }
   if (s_timeout_timer) {
     app_timer_cancel(s_timeout_timer);
     s_timeout_timer = NULL;
@@ -163,6 +223,7 @@ void comm_set_reply_handler(ReplyHandler handler) {
 void comm_clear_reply_handler(ReplyHandler handler) {
   if (s_reply_handler == handler) {
     s_reply_handler = NULL;
+    stop_waiting();
     if (s_timeout_timer) {
       app_timer_cancel(s_timeout_timer);
       s_timeout_timer = NULL;
@@ -170,15 +231,23 @@ void comm_clear_reply_handler(ReplyHandler handler) {
   }
 }
 
-void comm_request(int request, int32_t favorite_id) {
-  bool navigation = is_navigation_request(request);
+static void submit(Request request) {
+  bool navigation = is_navigation_request(request.request);
   if (!connection_service_peek_pebble_app_connection()) {
     if (!navigation) {
       fail(_("Phone not connected"));
     }
     return;
   }
-  enqueue((Request){ .request = request, .favorite_id = favorite_id }, false);
+  if (!navigation) {
+    stop_waiting();
+  }
+  if (needs_location(&request)) {
+    s_waiting = request;
+    s_location_timer = app_timer_register(LOCATION_TIMEOUT_MS, location_timeout_callback, NULL);
+    request = (Request){ .request = REQUEST_LOCATION };
+  }
+  enqueue(request, false);
   if (!navigation) {
     if (s_timeout_timer) {
       app_timer_cancel(s_timeout_timer);
@@ -190,7 +259,15 @@ void comm_request(int request, int32_t favorite_id) {
   }
 }
 
+void comm_request(int request, int32_t id) {
+  submit((Request){ .request = request, .id = id });
+}
+
 #if defined(PBL_MICROPHONE)
+void comm_request_navigate(int32_t destination_id, int32_t origin_id) {
+  submit((Request){ .request = REQUEST_NAVIGATE, .id = destination_id, .origin_id = origin_id });
+}
+
 void comm_request_destinations(const char *query) {
   snprintf(s_query, sizeof(s_query), "%s", query ? query : "");
   comm_request(REQUEST_DESTINATIONS, 0);

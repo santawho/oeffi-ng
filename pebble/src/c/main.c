@@ -1,6 +1,5 @@
 #include <pebble.h>
 
-#include "board_window.h"
 #include "comm.h"
 #include "destination_window.h"
 #include "favorites_window.h"
@@ -18,13 +17,12 @@ typedef enum {
 
 static Window *s_window;
 static MenuLayer *s_menu_layer;
-static bool s_has_microphone;
 static GBitmap *s_icons[ITEM_COUNT];
 
 static bool item_visible(MenuItem item) {
   switch (item) {
     case ITEM_NAVIGATION: return nav_is_active();
-    case ITEM_NAVIGATE_TO: return s_has_microphone;
+    case ITEM_NAVIGATE_TO: return destination_window_available();
     default: return true;
   }
 }
@@ -110,10 +108,10 @@ static void select_click(MenuLayer *menu_layer, MenuIndex *index, void *context)
       nav_window_push();
       break;
     case ITEM_NAVIGATE_TO:
-      destination_window_push();
+      destination_window_push(0);
       break;
     case ITEM_NEAREST:
-      board_window_push(REQUEST_NEAREST, 0, _("Nearby"));
+      nearby_window_push();
       break;
     case ITEM_FAVORITES:
       favorites_window_push();
@@ -150,27 +148,8 @@ static void window_unload(Window *window) {
   s_menu_layer = NULL;
 }
 
-#if defined(PBL_MICROPHONE)
-static void unused_dictation_callback(DictationSession *session, DictationSessionStatus status,
-                                      char *transcription, void *context) {
-}
-#endif
-
-/* Checked at runtime, because the Watchy runs the flint binary but has no microphone. */
-static bool microphone_available(void) {
-#if defined(PBL_MICROPHONE)
-  DictationSession *session = dictation_session_create(0, unused_dictation_callback, NULL);
-  if (session) {
-    dictation_session_destroy(session);
-    return true;
-  }
-#endif
-  return false;
-}
-
 static void init(void) {
   i18n_init();
-  s_has_microphone = microphone_available();
   s_icons[ITEM_NAVIGATION] = gbitmap_create_with_resource(RESOURCE_ID_IMAGE_MENU_ICON);
 #if defined(PBL_MICROPHONE)
   s_icons[ITEM_NAVIGATE_TO] = gbitmap_create_with_resource(RESOURCE_ID_IMAGE_MENU_DICTATE);

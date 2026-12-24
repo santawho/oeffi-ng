@@ -24,6 +24,7 @@ static char s_status[160];
 static char s_items[ITEMS_CAPACITY + 1];
 static Favorite s_favorites[MAX_FAVORITES];
 static int s_count;
+static int s_request;
 
 static void show_status(const char *text) {
   snprintf(s_status, sizeof(s_status), "%s", text);
@@ -32,7 +33,7 @@ static void show_status(const char *text) {
 }
 
 static void reply_handler(int reply, DictionaryIterator *iter, const char *error) {
-  if (reply == REPLY_FAVORITES && iter) {
+  if (reply == REPLY_STATIONS && iter) {
     tuple_copy_text(dict_find(iter, KEY_ITEMS), s_items, sizeof(s_items));
     char *records[MAX_FAVORITES];
     s_count = split_records(s_items, records, MAX_FAVORITES);
@@ -76,7 +77,7 @@ static void select_click(MenuLayer *menu_layer, MenuIndex *index, void *context)
     return;
   }
   const Favorite *favorite = &s_favorites[index->row];
-  board_window_push(REQUEST_DEPARTURES, atoi(favorite->fields[F_ID]), favorite->fields[F_NAME]);
+  board_window_push(atoi(favorite->fields[F_ID]), favorite->fields[F_NAME]);
 }
 
 static void window_appear(Window *window) {
@@ -111,7 +112,7 @@ static void window_load(Window *window) {
 
   comm_set_reply_handler(reply_handler);
   show_status(_("Loading..."));
-  comm_request(REQUEST_FAVORITES, 0);
+  comm_request(s_request, 0);
 }
 
 static void window_unload(Window *window) {
@@ -122,10 +123,11 @@ static void window_unload(Window *window) {
   s_window = NULL;
 }
 
-void favorites_window_push(void) {
+static void push(int request) {
   if (s_window) {
     return;
   }
+  s_request = request;
   s_count = 0;
   s_window = window_create();
   window_set_window_handlers(s_window, (WindowHandlers) {
@@ -135,4 +137,12 @@ void favorites_window_push(void) {
     .unload = window_unload,
   });
   window_stack_push(s_window, true);
+}
+
+void favorites_window_push(void) {
+  push(REQUEST_FAVORITES);
+}
+
+void nearby_window_push(void) {
+  push(REQUEST_NEARBY);
 }

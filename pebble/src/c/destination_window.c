@@ -37,10 +37,11 @@ typedef struct {
   Destination destinations[MAX_DESTINATIONS];
 } Buffers;
 
-/* Heap allocated while the window is open, because aplite cannot spare this statically. */
+/* Heap allocated while the window is open. */
 static Buffers *s_buffers;
 static int s_count;
 static bool s_retry_dictation;
+static int32_t s_origin_id;
 
 static DictationSession *s_dictation;
 
@@ -141,7 +142,7 @@ static void select_click(MenuLayer *menu_layer, MenuIndex *index, void *context)
   int32_t id = atoi(s_buffers->destinations[index->row].fields[F_ID]);
   show_status(STATE_STARTING, _("Starting navigation..."));
   nav_expect_start();
-  comm_request(REQUEST_NAVIGATE, id);
+  comm_request_navigate(id, s_origin_id);
 }
 
 static void remove_self(void *context) {
@@ -198,10 +199,29 @@ static void window_unload(Window *window) {
   s_buffers = NULL;
 }
 
-void destination_window_push(void) {
+static void unused_dictation_callback(DictationSession *session, DictationSessionStatus status,
+                                      char *transcription, void *context) {
+}
+
+bool destination_window_available(void) {
+  static bool checked;
+  static bool available;
+  if (!checked) {
+    checked = true;
+    DictationSession *session = dictation_session_create(0, unused_dictation_callback, NULL);
+    if (session) {
+      dictation_session_destroy(session);
+      available = true;
+    }
+  }
+  return available;
+}
+
+void destination_window_push(int32_t origin_id) {
   if (s_window) {
     return;
   }
+  s_origin_id = origin_id;
   s_count = 0;
   s_buffers = malloc(sizeof(Buffers));
   if (!s_buffers) {
